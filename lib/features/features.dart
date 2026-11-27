@@ -1,0 +1,13 @@
+export 'app/app.dart';
+export 'auth/auth.dart';
+export 'earnings/earnings.dart';
+export 'home/home.dart';
+export 'notifications/notifications.dart';
+export 'onboarding/onboarding.dart';
+export 'orders/orders.dart';
+export 'profile/profile.dart';
+export 'reviews/reviews.dart';
+export 'services/services.dart';
+export 'settings/settings.dart';
+export 'shell/shell.dart';
+export 'work/work.dart';
