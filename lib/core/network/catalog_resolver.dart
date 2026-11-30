@@ -23,6 +23,22 @@ class CatalogResolver {
   /// Kategoriya sarlavhasi / slug'idan yo'nalishni aniqlaydi.
   static ServiceKind kindOf(dynamic category) {
     final map = jsonMap(category);
+    // Barqaror kalit: `public/categories` → `key`, provider endpointlarida `slug`.
+    final key = jsonString(map['key'] ?? map['slug']);
+    switch (key) {
+      case 'santexnika':
+        return ServiceKind.plumbing;
+      case 'elektrika':
+        return ServiceKind.electrical;
+      case 'maishiy-texnika':
+        return ServiceKind.appliances;
+      case 'tozalash':
+        return ServiceKind.cleaning;
+      case 'dezinfeksiya':
+        return ServiceKind.disinfection;
+      case 'tamirlash':
+        return ServiceKind.repair;
+    }
     final text = [
       map['slug'],
       map['title_uz'],
@@ -51,12 +67,35 @@ class CatalogResolver {
 
   /// Yo'nalish uchun backend kategoriya ID si (birinchi mos kelgani).
   Future<int?> categoryIdOf(ServiceKind kind) async {
+    const keys = {
+      ServiceKind.plumbing: 'santexnika',
+      ServiceKind.electrical: 'elektrika',
+      ServiceKind.appliances: 'maishiy-texnika',
+      ServiceKind.cleaning: 'tozalash',
+      ServiceKind.disinfection: 'dezinfeksiya',
+      ServiceKind.repair: 'tamirlash',
+    };
     try {
-      for (final c in await categories()) {
+      final all = await categories();
+      // Avval barqaror `key` bo'yicha, so'ng nom bo'yicha.
+      for (final c in all) {
+        if (jsonString(c['key']) == keys[kind]) return jsonIntOrNull(c['id']);
+      }
+      for (final c in all) {
         if (kindOf(c) == kind) return jsonIntOrNull(c['id']);
       }
     } catch (_) {}
     return null;
+  }
+
+  /// Bir nechta yo'nalish uchun ID lar (topilmaganlari tashlab ketiladi).
+  Future<List<int>> categoryIdsOf(List<ServiceKind> kinds) async {
+    final ids = <int>[];
+    for (final kind in kinds) {
+      final id = await categoryIdOf(kind);
+      if (id != null && !ids.contains(id)) ids.add(id);
+    }
+    return ids;
   }
 
   // ==================== HUDUDLAR ====================
@@ -102,6 +141,16 @@ class CatalogResolver {
       }
     } catch (_) {}
     return null;
+  }
+
+  /// Bir nechta tuman slug'i uchun ID lar.
+  Future<List<int>> districtIdsOf(List<String> slugs) async {
+    final ids = <int>[];
+    for (final slug in slugs) {
+      final id = await districtIdOf(slug);
+      if (id != null && !ids.contains(id)) ids.add(id);
+    }
+    return ids;
   }
 
   /// Backend tuman nomidan lokal slug ("Chilonzor tumani" → `chilonzor`).

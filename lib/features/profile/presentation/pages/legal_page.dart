@@ -4,19 +4,38 @@ import '../../../../src.dart';
 enum LegalKind { terms, privacy }
 
 /// "Foydalanish shartlari" (dizayn E8.5) va "Maxfiylik siyosati" (E8.6).
-class LegalPage extends StatelessWidget {
+///
+/// Matn `GET /public/pages/{provider-terms|privacy}` dan olinadi; server
+/// matni bo'lmasa (404) — ilovadagi statik matn.
+class LegalPage extends StatefulWidget {
   final LegalKind kind;
 
   const LegalPage({super.key, required this.kind});
 
   @override
+  State<LegalPage> createState() => _LegalPageState();
+}
+
+class _LegalPageState extends State<LegalPage> {
+  late final Future<AppPage?> _remote =
+      sl<AppConfigService>().page(widget.kind == LegalKind.terms ? 'provider-terms' : 'privacy');
+
+  @override
   Widget build(BuildContext context) {
+    return FutureBuilder<AppPage?>(
+      future: _remote,
+      builder: (context, snapshot) => _build(context, snapshot.data),
+    );
+  }
+
+  Widget _build(BuildContext context, AppPage? remote) {
     final s = context.s;
     final c = context.color;
-    final terms = kind == LegalKind.terms;
+    final terms = widget.kind == LegalKind.terms;
     final title = terms ? s.termsOfUse : s.privacyPolicy;
-    // API: matnlar serverdan (CMS) olinadi — hozircha statik.
-    final sections = terms ? s.termsSections : s.privacySections;
+    final sections = remote?.sections ?? (terms ? s.termsSections : s.privacySections);
+    final updatedAt = remote?.updatedAt;
+    final updated = updatedAt == null ? s.legalUpdatedDate : s.dateNumeric(updatedAt);
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView(
@@ -52,7 +71,7 @@ class LegalPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      s.lastUpdated(s.legalUpdatedDate),
+                      s.lastUpdated(updated),
                       style: context.appTextTheme.bodySmall.copyWith(fontWeight: FontWeight.w500),
                     ),
                   ],

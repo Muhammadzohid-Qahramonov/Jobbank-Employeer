@@ -15,13 +15,19 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
   }
 
   Future<void> _onStarted(NotificationsStarted event, Emitter<NotificationsState> emit) async {
-    emit(state.copyWith(status: RequestStatus.loading));
+    if (!event.silent) emit(state.copyWith(status: RequestStatus.loading));
     final result = await _get(const NoParams());
     result.fold(
-      (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
+      (failure) {
+        // Fon yangilanishida xato bo'lsa — eski ma'lumot ko'rinib turadi.
+        if (event.silent && state.status == RequestStatus.success) return;
+        emit(state.copyWith(status: RequestStatus.failure, error: failure.message));
+      },
       (items) => emit(state.copyWith(status: RequestStatus.success, items: items)),
     );
+    event.done?.complete();
   }
+
 
   Future<void> _onMarkedRead(NotificationsMarkedRead event, Emitter<NotificationsState> emit) async {
     emit(state.copyWith(items: [for (final n in state.items) n.markRead()]));

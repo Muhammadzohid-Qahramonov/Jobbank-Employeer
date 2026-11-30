@@ -13,7 +13,13 @@ class OrdersLoaded extends OrdersEvent {
 }
 
 class OrdersRefreshed extends OrdersEvent {
-  const OrdersRefreshed();
+  /// `true` — fon yangilanishi: skelet/xato ko'rsatilmaydi, eski ma'lumot qoladi.
+  final bool silent;
+
+  /// Pull-to-refresh tugaganini bildiradi.
+  final RefreshSignal? done;
+
+  const OrdersRefreshed({this.silent = false, this.done});
 }
 
 class OrderAccepted extends OrdersEvent {

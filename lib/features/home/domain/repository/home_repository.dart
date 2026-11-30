@@ -7,4 +7,7 @@ abstract interface class HomeRepository {
 
   /// Onlayn / oflayn rejimni o'zgartirish.
   Future<Either<Failure, bool>> setOnline(bool online);
+
+  /// Usta joylashuvini serverga yuborish (onlayn paytda).
+  Future<Either<Failure, Unit>> reportLocation();
 }

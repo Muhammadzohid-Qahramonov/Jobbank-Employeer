@@ -68,7 +68,7 @@ class ReviewsRemoteDataSourceImpl implements ReviewsRemoteDataSource {
   /// API rejimidagi oxirgi natija (javob yozilganda yangilanadi).
   RatingSummaryEntity? _remote;
 
-  static ReviewEntity _fromJson(Map<String, dynamic> json) {
+  static ReviewEntity fromJson(Map<String, dynamic> json) {
     final user = jsonMap(json['user']);
     final service = jsonMap(json['service']);
     return ReviewEntity(
@@ -82,8 +82,17 @@ class ReviewsRemoteDataSourceImpl implements ReviewsRemoteDataSource {
     );
   }
 
-  /// `GET /provider/reviews/summary` + `GET /provider/reviews` (E7.1).
-  /// API'da "Mijozlarga yoqqan" teglari yo'q — bo'sh ro'yxat.
+  /// Teg kaliti → emoji (`fast, quality, polite, cheap, recommend, master`).
+  static const Map<String, String> _tagEmoji = {
+    'fast': '⚡',
+    'quality': '🛠',
+    'polite': '😊',
+    'cheap': '💰',
+    'recommend': '👍',
+    'master': '🏆',
+  };
+
+  /// `GET /provider/reviews/summary` (+ `tags`) va `GET /provider/reviews` (E7.1).
   @override
   Future<RatingSummaryEntity> getSummary() async {
     if (StaticMode.enabled) {
@@ -106,8 +115,16 @@ class ReviewsRemoteDataSourceImpl implements ReviewsRemoteDataSource {
         average: jsonDouble(summary['average_rating']),
         total: jsonInt(summary['total_reviews']),
         distribution: distribution,
-        tags: const [],
-        reviews: [for (final json in ApiEnvelope.list(responses[1].data, 'reviews')) _fromJson(json)],
+        tags: [
+          for (final item in jsonList(summary['tags']))
+            if (jsonMap(item) case final tag)
+              ReviewTagEntity(
+                _tagEmoji[jsonString(tag['key'])] ?? '✨',
+                jsonStringOrNull(tag['title']) ?? jsonString(tag['title_uz']),
+                jsonInt(tag['count']),
+              ),
+        ],
+        reviews: [for (final json in ApiEnvelope.list(responses[1].data, 'reviews')) fromJson(json)],
       );
     });
   }

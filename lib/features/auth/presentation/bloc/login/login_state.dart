@@ -21,6 +21,9 @@ class LoginState extends Equatable {
 
   /// Raqam ro'yxatdan o'tmagan — kod tasdiqlangach ro'yxatdan o'tish ochiladi.
   final bool isNewUser;
+
+  /// Yangi foydalanuvchi uchun `register_token` (statik rejimda — SMS kod).
+  final String registerToken;
   final String? error;
 
   const LoginState({
@@ -28,19 +31,28 @@ class LoginState extends Equatable {
     this.step = LoginStep.phone,
     this.phone = '',
     this.isNewUser = false,
+    this.registerToken = '',
     this.error,
   });
 
-  LoginState copyWith({RequestStatus? status, LoginStep? step, String? phone, bool? isNewUser, String? error}) {
+  LoginState copyWith({
+    RequestStatus? status,
+    LoginStep? step,
+    String? phone,
+    bool? isNewUser,
+    String? registerToken,
+    String? error,
+  }) {
     return LoginState(
       status: status ?? this.status,
       step: step ?? this.step,
       phone: phone ?? this.phone,
       isNewUser: isNewUser ?? this.isNewUser,
+      registerToken: registerToken ?? this.registerToken,
       error: error,
     );
   }
 
   @override
-  List<Object?> get props => [status, step, phone, isNewUser, error];
+  List<Object?> get props => [status, step, phone, isNewUser, registerToken, error];
 }

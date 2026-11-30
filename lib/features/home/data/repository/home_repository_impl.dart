@@ -13,4 +13,10 @@ class HomeRepositoryImpl implements HomeRepository {
   @override
   Future<Either<Failure, bool>> setOnline(bool online) =>
       safeCall(() => _remote.setOnline(online));
+
+  @override
+  Future<Either<Failure, Unit>> reportLocation() => safeCall(() async {
+        await _remote.reportLocation();
+        return unit;
+      });
 }

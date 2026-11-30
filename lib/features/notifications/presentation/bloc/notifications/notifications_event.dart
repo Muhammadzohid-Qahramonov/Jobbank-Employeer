@@ -8,7 +8,13 @@ sealed class NotificationsEvent extends Equatable {
 }
 
 class NotificationsStarted extends NotificationsEvent {
-  const NotificationsStarted();
+  /// `true` — fon yangilanishi: skelet/xato ko'rsatilmaydi, eski ma'lumot qoladi.
+  final bool silent;
+
+  /// Pull-to-refresh tugaganini bildiradi.
+  final RefreshSignal? done;
+
+  const NotificationsStarted({this.silent = false, this.done});
 }
 
 /// "O'qildi" — barchasini o'qilgan deb belgilash.

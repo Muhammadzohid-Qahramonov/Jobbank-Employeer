@@ -1,105 +1,86 @@
 import '../../../../src.dart';
 
 abstract interface class EarningsRemoteDataSource {
-  Future<EarningsEntity> getEarnings(EarningsPeriod period);
+  Future<EarningsEntity> getEarnings(EarningsQuery query);
 }
 
-/// Daromad (E6.1 / E6.2). API'da alohida daromad endpointi yo'q — hisobot
-/// bajarilgan buyurtmalardan (`GET /provider/orders?status=done`,
-/// `final_price` yoki xizmat narxi) hisoblanadi.
+/// Daromad (E6.1 / E6.2) — `GET /provider/earnings?period=week|month|year|custom`.
 @LazySingleton(as: EarningsRemoteDataSource)
 class EarningsRemoteDataSourceImpl implements EarningsRemoteDataSource {
   final Dio _dio;
 
   EarningsRemoteDataSourceImpl(this._dio);
 
+  static String _date(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   @override
-  Future<EarningsEntity> getEarnings(EarningsPeriod period) async {
+  Future<EarningsEntity> getEarnings(EarningsQuery query) async {
     if (StaticMode.enabled) {
       await StaticMode.delay(400);
-      return _static(period);
+      final data = _static(query.period);
+      return query.isCustom ? data.withRange(query.from!, query.to!) : data;
     }
     return dioGuard(() async {
       final response = await _dio.get(
-        ApiConst.orders,
-        queryParameters: {'status': 'done', 'per_page': 300, 'page': 1},
+        ApiConst.earnings,
+        queryParameters: {
+          'period': query.isCustom ? 'custom' : query.period.name,
+          if (query.isCustom) 'from': _date(query.from!),
+          if (query.isCustom) 'to': _date(query.to!),
+        },
       );
-      final orders = [
-        for (final json in ApiEnvelope.list(response.data, 'orders')) OrdersRemoteDataSourceImpl.fromJson(json),
-      ];
-      return _compute(period, orders);
+      return _fromJson(query, ApiEnvelope.dataMap(response.data));
     });
   }
 
-  /// Bajarilgan buyurtmalardan davr hisoboti.
-  static EarningsEntity _compute(EarningsPeriod period, List<OrderEntity> orders) {
+  static EarningsEntity _fromJson(EarningsQuery query, Map<String, dynamic> data) {
+    final s = AppStrings(AppLocale.current);
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final DateTime from;
-    final DateTime to;
-    final DateTime prevFrom;
-    final int barsCount;
-    switch (period) {
-      case EarningsPeriod.week:
-        from = today.subtract(Duration(days: today.weekday - 1));
-        to = from.add(const Duration(days: 7));
-        prevFrom = from.subtract(const Duration(days: 7));
-        barsCount = 7;
-      case EarningsPeriod.month:
-        from = DateTime(now.year, now.month);
-        to = DateTime(now.year, now.month + 1);
-        prevFrom = DateTime(now.year, now.month - 1);
-        barsCount = 4;
-      case EarningsPeriod.year:
-        from = DateTime(now.year);
-        to = DateTime(now.year + 1);
-        prevFrom = DateTime(now.year - 1);
-        barsCount = 12;
-    }
-
-    int barOf(DateTime d) => switch (period) {
-          EarningsPeriod.week => d.weekday - 1,
-          EarningsPeriod.month => ((d.day - 1) ~/ 7).clamp(0, 3).toInt(),
-          EarningsPeriod.year => d.month - 1,
-        };
-
-    final amounts = List<int>.filled(barsCount, 0);
-    final inPeriod = <IncomeEntity>[];
-    final byService = <String, ServiceEarningEntity>{};
-    var prevTotal = 0;
-    for (final order in orders) {
-      final date = order.finishedAt ?? order.createdAt;
-      final amount = order.total;
-      if (!date.isBefore(prevFrom) && date.isBefore(from)) prevTotal += amount;
-      if (date.isBefore(from) || !date.isBefore(to)) continue;
-      amounts[barOf(date)] += amount;
-      inPeriod.add(IncomeEntity(
-        orderNumber: order.number,
-        title: order.serviceTitle,
-        kind: order.kind,
-        amount: amount,
-        date: date,
-      ));
-      final current = byService[order.serviceTitle];
-      byService[order.serviceTitle] = ServiceEarningEntity(
-        title: order.serviceTitle,
-        kind: order.kind,
-        orders: (current?.orders ?? 0) + 1,
-        amount: (current?.amount ?? 0) + amount,
-      );
-    }
-    inPeriod.sort((a, b) => b.date.compareTo(a.date));
-    final total = amounts.fold(0, (sum, a) => sum + a);
+    final rawBars = [for (final b in jsonList(data['bars'])) jsonMap(b)];
+    // Qo'lda tanlangan oraliqda server kunlar (≤ 31) yoki oylar bo'yicha qaytaradi.
+    final byMonth = query.isCustom && query.to!.difference(query.from!).inDays > 31;
     return EarningsEntity(
-      period: period,
-      from: from,
-      to: to.subtract(const Duration(days: 1)),
-      total: total,
-      changePercent: prevTotal == 0 ? 0 : (((total - prevTotal) / prevTotal) * 100).round(),
-      bars: [for (var i = 0; i < barsCount; i++) EarningsBar('${i + 1}', amounts[i])],
-      completedOrders: inPeriod.length,
-      recent: inPeriod.take(10).toList(),
-      byService: byService.values.toList()..sort((a, b) => b.amount.compareTo(a.amount)),
+      period: query.period,
+      from: jsonDate(data['from']) ?? query.from ?? now,
+      to: jsonDate(data['to']) ?? query.to ?? now,
+      total: jsonDouble(data['total']).round(),
+      changePercent: jsonDoubleOrNull(data['change_percent'])?.round() ?? 0,
+      bars: [
+        for (final b in rawBars)
+          EarningsBar(
+            jsonString(b['label']),
+            jsonDouble(b['amount']).round(),
+            caption: !query.isCustom
+                ? null
+                : switch (jsonDate(b['date'])) {
+                    final date? => byMonth ? s.monthShort(date.month) : '${date.day}',
+                    null => jsonString(b['label']),
+                  },
+          ),
+      ],
+      completedOrders: jsonInt(data['completed_orders']),
+      recent: [
+        for (final item in jsonList(data['recent']))
+          if (jsonMap(item) case final r)
+            IncomeEntity(
+              orderNumber: 'JB-${jsonInt(r['order_id'])}',
+              title: jsonString(r['title']),
+              kind: CatalogResolver.kindOf(r['category']),
+              amount: jsonDouble(r['amount']).round(),
+              date: jsonDate(r['completed_at'])?.toLocal() ?? now,
+            ),
+      ],
+      byService: [
+        for (final item in jsonList(data['by_service']))
+          if (jsonMap(item) case final r)
+            ServiceEarningEntity(
+              title: jsonString(r['title']),
+              kind: CatalogResolver.kindOf(r['category']),
+              orders: jsonInt(r['orders']),
+              amount: jsonDouble(r['amount']).round(),
+            ),
+      ],
     );
   }
 

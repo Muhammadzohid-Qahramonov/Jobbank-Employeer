@@ -8,7 +8,13 @@ sealed class WorkSettingsEvent extends Equatable {
 }
 
 class WorkSettingsStarted extends WorkSettingsEvent {
-  const WorkSettingsStarted();
+  /// `true` — fon yangilanishi: skelet/xato ko'rsatilmaydi, eski ma'lumot qoladi.
+  final bool silent;
+
+  /// Pull-to-refresh tugaganini bildiradi.
+  final RefreshSignal? done;
+
+  const WorkSettingsStarted({this.silent = false, this.done});
 }
 
 /// Jadval yoki hudud sahifasida "Saqlash".

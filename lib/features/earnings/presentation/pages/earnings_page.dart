@@ -43,142 +43,148 @@ class _EarningsView extends StatelessWidget {
       body: BlocBuilder<EarningsBloc, EarningsState>(
         builder: (context, state) {
           final earnings = state.earnings;
-          return ListView(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
-            children: [
-              EarningsPeriodTabs(
-                value: state.period,
-                onChanged: (p) => context.read<EarningsBloc>().add(EarningsPeriodChanged(p)),
-              ),
-              const SizedBox(height: 14),
-              if (earnings == null)
-                if (state.status == RequestStatus.failure)
-                  ErrorView(
-                    message: state.error ?? s.errorGeneric,
-                    onRetry: () =>
-                        context.read<EarningsBloc>().add(EarningsPeriodChanged(state.period)),
-                  )
-                else
-                  const _EarningsLoading()
-              else ...[
-                EarningsTotalCard(earnings: earnings),
+          return AppRefresh(
+            onRefresh: () => RefreshSignal.run(
+              (done) => context.read<EarningsBloc>().add(EarningsRefreshed(done: done)),
+            ),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
+              children: [
+                EarningsPeriodTabs(
+                  value: state.period,
+                  onChanged: (p) => context.read<EarningsBloc>().add(EarningsPeriodChanged(p)),
+                ),
                 const SizedBox(height: 14),
-                EarningsChartCard(earnings: earnings),
-                const SizedBox(height: 12),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _BigStat(
-                          icon: context.appSvgs.tickSquareBold,
-                          color: c.success,
-                          value: s.pieces(earnings.completedOrders),
-                          label: s.completedJobs,
+                if (earnings == null)
+                  if (state.status == RequestStatus.failure)
+                    ErrorView(
+                      message: state.error ?? s.errorGeneric,
+                      onRetry: () =>
+                          context.read<EarningsBloc>().add(EarningsPeriodChanged(state.period)),
+                    )
+                  else
+                    const _EarningsLoading()
+                else ...[
+                  EarningsTotalCard(earnings: earnings),
+                  const SizedBox(height: 14),
+                  EarningsChartCard(earnings: earnings),
+                  const SizedBox(height: 12),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _BigStat(
+                            icon: context.appSvgs.tickSquareBold,
+                            color: c.success,
+                            value: s.pieces(earnings.completedOrders),
+                            label: s.completedJobs,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _BigStat(
+                            icon: context.appSvgs.bag,
+                            color: c.warning,
+                            value: formatNumber(earnings.average),
+                            label: s.averageAmount,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Material(
+                    color: c.primaryLight,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => context.push(AppRoutes.earningsByService),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            TintedIconBox(
+                              icon: context.appSvgs.category,
+                              color: c.primary,
+                              background: c.surface,
+                              size: 44,
+                              radius: 12,
+                              iconSize: 22,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(s.earningsByService, style: context.appTextTheme.titleSmall),
+                                  const SizedBox(height: 2),
+                                  Text(s.earningsByServiceHint, style: context.appTextTheme.bodySmall),
+                                ],
+                              ),
+                            ),
+                            AppSvgIcon(context.appSvgs.arrowRight, size: 20, color: c.primary),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
                       Expanded(
-                        child: _BigStat(
-                          icon: context.appSvgs.bag,
-                          color: c.warning,
-                          value: formatNumber(earnings.average),
-                          label: s.averageAmount,
+                        child: Text(
+                          s.recentIncomes,
+                          style: context.appTextTheme.headlineSmall.copyWith(fontSize: 17),
                         ),
+                      ),
+                      GestureDetector(
+                        onTap: () => context.go(AppRoutes.orders),
+                        child: Text(s.all, style: context.appTextTheme.textNavigation.copyWith(fontSize: 13)),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                Material(
-                  color: c.primaryLight,
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => context.push(AppRoutes.earningsByService),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          TintedIconBox(
-                            icon: context.appSvgs.category,
-                            color: c.primary,
-                            background: c.surface,
-                            size: 44,
-                            radius: 12,
-                            iconSize: 22,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 12),
+                  AppCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: Column(
+                      children: [
+                        for (final income in earnings.recent)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
                               children: [
-                                Text(s.earningsByService, style: context.appTextTheme.titleSmall),
-                                const SizedBox(height: 2),
-                                Text(s.earningsByServiceHint, style: context.appTextTheme.bodySmall),
+                                ServiceIconBox(kind: income.kind, size: 44),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(income.title, style: context.appTextTheme.titleSmall),
+                                      const SizedBox(height: 2),
+                                      Text(s.dayTime(income.date), style: context.appTextTheme.bodySmall),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '+${formatNumber(income.amount)}',
+                                  style: TextStyle(
+                                    fontFamily: AppTextStyles.fontFamily,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.success,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                          AppSvgIcon(context.appSvgs.arrowRight, size: 20, color: c.primary),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s.recentIncomes,
-                        style: context.appTextTheme.headlineSmall.copyWith(fontSize: 17),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => context.go(AppRoutes.orders),
-                      child: Text(s.all, style: context.appTextTheme.textNavigation.copyWith(fontSize: 13)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                AppCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  child: Column(
-                    children: [
-                      for (final income in earnings.recent)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              ServiceIconBox(kind: income.kind, size: 44),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(income.title, style: context.appTextTheme.titleSmall),
-                                    const SizedBox(height: 2),
-                                    Text(s.dayTime(income.date), style: context.appTextTheme.bodySmall),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                '+${formatNumber(income.amount)}',
-                                style: TextStyle(
-                                  fontFamily: AppTextStyles.fontFamily,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: c.success,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                ],
               ],
-            ],
+            ),
           );
         },
       ),

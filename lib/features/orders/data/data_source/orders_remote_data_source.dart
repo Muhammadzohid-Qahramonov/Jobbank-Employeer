@@ -33,6 +33,10 @@ abstract interface class OrdersRemoteDataSource {
 ///   `final_price`, `call_fee`;
 /// * chat — `GET|POST /user/orders/{id}/messages`.
 ///
+/// Rad etish / bekor qilish sabablari — `public/cancel-reasons` kodlari
+/// (`too_far`, `wont_do`, `no_tools`, `client_no_answer`, `client_asked`,
+/// `wrong_address`, `no_parts`, `other`).
+///
 /// Holatlar: `pending` → yangi so'rov, `accepted` / `in_conversation` →
 /// qabul qilindi, `on_the_way` → ish boshlandi, `done` → tugallandi,
 /// `rejected` / `canceled` → bekor qilingan.
@@ -45,6 +49,9 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
   /// Statik rejimda o'zgarishlar sessiya davomida saqlanadi; API rejimida —
   /// oxirgi yuklangan ro'yxat (tezkor/oddiy buyurtmani ajratish uchun).
   List<OrderEntity>? _cache;
+
+  /// Obunasi yo'q ustada tezkor ro'yxat vaqtincha so'ralmaydi.
+  DateTime? _quickPausedUntil;
   final Map<String, List<ChatMessageEntity>> _chats = {};
 
   List<OrderEntity> get _orders => _cache ??= StaticMode.enabled ? OrdersStaticData.orders() : <OrderEntity>[];
@@ -86,8 +93,10 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     return jsonString(map['name_uz'] ?? map['name']);
   }
 
-  /// "100000-200000" / "150 000 so'm" → 100000.
+  /// `price` → `service.price` → "100000-200000" dagi birinchi son.
   static int _priceOf(Map<String, dynamic> json) {
+    final price = jsonDoubleOrNull(json['price']);
+    if (price != null && price > 0) return price.round();
     final servicePrice = jsonDoubleOrNull(jsonMap(json['service'])['price']);
     if (servicePrice != null && servicePrice > 0) return servicePrice.round();
     final range = jsonString(json['price_range']).replaceAll(' ', '');
@@ -112,29 +121,60 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     final review = reviews.isEmpty ? const <String, dynamic>{} : jsonMap(reviews.first);
     int? secondsLeft;
     if (isQuick && status == OrderStatus.newRequest) {
-      final elapsed = DateTime.now().difference(createdAt).inSeconds;
-      secondsLeft = (AppConstants.quickOrderSeconds - elapsed).clamp(15, AppConstants.quickOrderSeconds).toInt();
+      // Server hisoblagan qolgan vaqt (`seconds_left` / `expires_at`).
+      final expiresAt = jsonDate(json['expires_at'])?.toLocal();
+      secondsLeft = jsonIntOrNull(json['seconds_left']) ??
+          (expiresAt != null
+              ? expiresAt.difference(DateTime.now()).inSeconds
+              : AppConstants.quickOrderSeconds - DateTime.now().difference(createdAt).inSeconds);
+      if (secondsLeft < 0) secondsLeft = 0;
     }
+    var lat = jsonDoubleOrNull(json['lat']);
+    var lng = jsonDoubleOrNull(json['lng']);
+    if (lat != null && lng != null) {
+      // O'zbekiston: kenglik ~37–46, uzunlik ~55–74. Teskari yuborilgan
+      // koordinatani almashtiramiz; (0, 0) va diapazondan tashqarisi — yo'q.
+      if (lat > 50 && lng < 50) (lat, lng) = (lng, lat);
+      if ((lat == 0 && lng == 0) || lat.abs() > 90 || lng.abs() > 180) lat = lng = null;
+    }
+    final flat = [
+      if (jsonStringOrNull(json['apartment']) case final a?) '$a-xonadon',
+      if (jsonStringOrNull(json['entrance']) case final e?) '$e-podyezd',
+      if (jsonStringOrNull(json['floor']) case final f?) '$f-qavat',
+    ].join(', ');
     return OrderEntity(
-      number: 'JB-$id',
+      number: jsonStringOrNull(json['number']) ?? 'JB-$id',
       status: status,
       isQuick: isQuick,
       kind: CatalogResolver.kindOf(category),
       serviceTitle: jsonStringOrNull(service['title']) ??
+          jsonStringOrNull(json['title']) ??
           jsonStringOrNull(category['title_uz']) ??
           jsonString(category['title']),
+      quantity: jsonInt(json['quantity'], 1) < 1 ? 1 : jsonInt(json['quantity'], 1),
       price: _priceOf(json),
       finalPrice: jsonDoubleOrNull(json['final_price'])?.round(),
       clientName: jsonStringOrNull(user['full_name']) ?? 'Mijoz',
-      clientPhone: jsonString(user['phone'] ?? json['additional_phone']),
+      // Qabul qilinmaguncha `phone` = null, `phone_masked` = "+998 90 *** ** 21".
+      clientPhone: jsonStringOrNull(user['phone']) ??
+          jsonStringOrNull(user['phone_masked']) ??
+          jsonString(json['additional_phone']),
       address: address.isNotEmpty ? address : district,
-      fullAddress: [address, district, region].where((p) => p.isNotEmpty).join(', '),
+      fullAddress: [address, flat, district, region].where((p) => p.isNotEmpty).join(', '),
+      location: lat != null && lng != null ? GeoPoint(lat, lng) : null,
+      distanceKm: jsonDoubleOrNull(json['distance_km']),
       comment: jsonString(json['notes']),
-      clientPhotos: jsonList(json['media']).length,
+      // `media[] {id, url, thumb_url, source: client|provider_result}`.
+      clientPhotos: jsonList(json['media']).where((m) {
+        final source = jsonStringOrNull(jsonMap(m)['source']);
+        return source == null || source == 'client';
+      }).length,
       createdAt: createdAt,
       scheduledAt: jsonDate(json['order_date'])?.toLocal(),
-      startedAt: status == OrderStatus.started ? updatedAt : null,
-      finishedAt: status == OrderStatus.completed ? updatedAt : null,
+      startedAt: jsonDate(json['started_at'])?.toLocal() ?? (status == OrderStatus.started ? updatedAt : null),
+      finishedAt: jsonDate(json['completed_at'])?.toLocal() ?? (status == OrderStatus.completed ? updatedAt : null),
+      priceNote: jsonStringOrNull(json['price_note']),
+      workComment: jsonStringOrNull(json['work_comment']),
       secondsLeft: secondsLeft,
       rating: jsonIntOrNull(review['rating']),
       review: jsonStringOrNull(review['comment']),
@@ -190,15 +230,38 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     }
   }
 
-  /// "Sabab — izoh" → `cancel_reason` (≤ 40 belgi) va `cancel_comment`.
+  /// "Sabab — izoh" → `cancel_reason` (`GET /public/cancel-reasons` kodi) va
+  /// `cancel_comment`. Izoh majburiy kodlarda (`other`, `no_parts`) izoh
+  /// bo'lmasa — sabab matni yuboriladi.
   static Map<String, dynamic> _cancelFields(String reason) {
     final parts = reason.split(' — ');
     final title = parts.first.trim();
-    final comment = parts.length > 1 ? parts.sublist(1).join(' — ').trim() : '';
+    var comment = parts.length > 1 ? parts.sublist(1).join(' — ').trim() : '';
+    final code = _reasonCode(title);
+    // `other` va `no_parts` da izoh majburiy (`comment_required`).
+    if (comment.isEmpty && (code == 'other' || code == 'no_parts')) comment = title;
     return {
-      'cancel_reason': title.length > 40 ? title.substring(0, 40) : (title.isEmpty ? 'other' : title),
+      'cancel_reason': code,
       if (comment.isNotEmpty) 'cancel_comment': comment,
     };
+  }
+
+  /// Ilovadagi sabab matni (joriy tilda) → server kodi.
+  static String _reasonCode(String title) {
+    // Tezkor taymer tugaganda bloc `timeout` yuboradi (tizim kodi).
+    if (title == 'timeout') return 'timeout';
+    final s = AppStrings(AppLocale.current);
+    final codes = {
+      s.reasonTooFar: 'too_far',
+      s.reasonBusy: 'busy',
+      s.reasonNotMyJob: 'wont_do',
+      s.reasonNoTools: 'no_tools',
+      s.cancelClientNoAnswer: 'client_no_answer',
+      s.cancelClientAsked: 'client_asked',
+      s.cancelWrongAddress: 'wrong_address',
+      s.cancelNoParts: 'no_parts',
+    };
+    return codes[title] ?? 'other';
   }
 
   // ==================== METODLAR ====================
@@ -210,13 +273,27 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
       return List.unmodifiable(_orders);
     }
     return dioGuard(() async {
+      final skipQuick = _quickPausedUntil?.isAfter(DateTime.now()) ?? false;
       final responses = await Future.wait([
-        _dio.get(ApiConst.orders, queryParameters: {'status': 'all', 'per_page': 50, 'page': 1}),
+        _dio.get(ApiConst.orders, queryParameters: {'status': 'all', 'per_page': 50, 'page': 1, 'format': 'items'}),
         // Tezkor arizalar (usta liniyada bo'lmasa bo'sh yoki xato bo'lishi mumkin).
-        _dio.get(ApiConst.quickAvailable).then<Response<dynamic>?>((r) => r).catchError((_) => null),
+        if (!skipQuick)
+          _dio
+              .get(ApiConst.quickAvailable, queryParameters: {'format': 'items'})
+              .then<Response<dynamic>?>((r) => r)
+              .catchError((_) => null),
       ]);
-      final mine = ApiEnvelope.list(responses[0]!.data, 'orders');
-      final quick = responses[1] == null ? const <Map<String, dynamic>>[] : ApiEnvelope.list(responses[1]!.data, 'orders');
+      final mine = ApiEnvelope.list(responses[0]!.data, 'items');
+      final quickResponse = responses.length > 1 ? responses[1] : null;
+      final quick = quickResponse == null
+          ? const <Map<String, dynamic>>[]
+          : ApiEnvelope.list(quickResponse.data, 'items');
+      if (quickResponse != null) {
+        // Obuna yo'q (`data.subscription_required`) — tezkor ro'yxat 5 daqiqa so'ralmaydi.
+        final required = jsonBool(jsonMap(jsonMap(quickResponse.data)['data'])['subscription_required']) ||
+            jsonBool(jsonMap(jsonMap(quickResponse.data)['meta'])['subscription_required']);
+        _quickPausedUntil = required ? DateTime.now().add(const Duration(minutes: 5)) : null;
+      }
       final byNumber = <String, OrderEntity>{};
       for (final json in quick) {
         final order = fromJson(json, quick: true);
@@ -264,7 +341,7 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     }
     if (order != null && order.isQuick && order.status == OrderStatus.newRequest) {
       return dioGuard(() async {
-        final response = await _dio.post(ApiConst.quickReject(idOf(number)));
+        final response = await _dio.post(ApiConst.quickReject(idOf(number)), data: _cancelFields(reason));
         ApiEnvelope.ensure(response.data);
         final rejected = order.copyWith(status: OrderStatus.cancelled);
         _store(rejected);
@@ -312,11 +389,15 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
         ),
       );
     }
-    // API: ish izohi va narx izohi uchun maydon yo'q — faqat yakuniy summa.
     final order = await _setStatus(
       number,
       'done',
-      extra: {'final_price': amount, 'call_fee': 0},
+      extra: {
+        'final_price': amount,
+        'call_fee': 0,
+        if ((comment ?? '').trim().isNotEmpty) 'work_comment': comment!.trim(),
+        if ((priceNote ?? '').trim().isNotEmpty) 'price_note': priceNote!.trim(),
+      },
     );
     final done = order.copyWith(finalPrice: amount, priceNote: priceNote, workComment: comment);
     _store(done);

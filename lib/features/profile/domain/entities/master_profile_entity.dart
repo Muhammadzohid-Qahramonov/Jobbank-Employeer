@@ -25,6 +25,9 @@ class MasterProfileEntity extends Equatable {
   /// Mijozlar qoldirgan sharhlar soni.
   final int reviewsCount;
 
+  /// Profil rasmi (`profile.avatar`); yuklanmagan bo'lsa — `null` (bosh harflar).
+  final String? avatarUrl;
+
   const MasterProfileEntity({
     required this.fullName,
     required this.phone,
@@ -36,6 +39,7 @@ class MasterProfileEntity extends Equatable {
     this.completedOrders = 0,
     this.rating = 0,
     this.reviewsCount = 0,
+    this.avatarUrl,
   });
 
   static const empty = MasterProfileEntity(fullName: '', phone: '');
@@ -46,12 +50,16 @@ class MasterProfileEntity extends Equatable {
   String specialtiesLabel(String lang) =>
       specialties.map((kind) => kind.specialtyOf(lang)).join(' · ');
 
+  bool get hasAvatar => avatarUrl?.isNotEmpty ?? false;
+
   MasterProfileEntity copyWith({
     String? fullName,
     List<ServiceKind>? specialties,
     ExperienceLevel? experience,
     int? experienceYears,
     String? about,
+    String? avatarUrl,
+    bool clearAvatar = false,
   }) {
     return MasterProfileEntity(
       fullName: fullName ?? this.fullName,
@@ -64,6 +72,7 @@ class MasterProfileEntity extends Equatable {
       completedOrders: completedOrders,
       rating: rating,
       reviewsCount: reviewsCount,
+      avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
     );
   }
 
@@ -79,5 +88,6 @@ class MasterProfileEntity extends Equatable {
         completedOrders,
         rating,
         reviewsCount,
+        avatarUrl,
       ];
 }

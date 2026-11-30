@@ -11,12 +11,16 @@ class InitialsAvatar extends StatelessWidget {
   /// Pastki o'ng burchakdagi yashil "onlayn" nuqtasi.
   final bool online;
 
+  /// Profil rasmi — bo'lmasa yoki yuklanmasa bosh harflar ko'rsatiladi.
+  final String? imageUrl;
+
   const InitialsAvatar({
     super.key,
     required this.name,
     this.size = 44,
     this.bordered = false,
     this.online = false,
+    this.imageUrl,
   });
 
   /// "Dilnoza Rahimova" → "DR", "Sardor N." → "SN".
@@ -40,14 +44,18 @@ class InitialsAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: bordered ? Border.all(color: c.primary, width: 2) : null,
       ),
-      child: Text(
-        initialsOf(name),
-        style: TextStyle(
-          fontFamily: AppTextStyles.fontFamily,
-          fontSize: size * 0.38,
-          height: 1.1,
-          fontWeight: FontWeight.w700,
-          color: c.primary,
+      clipBehavior: Clip.antiAlias,
+      child: AvatarImage(
+        url: imageUrl,
+        fallback: Text(
+          initialsOf(name),
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: size * 0.38,
+            height: 1.1,
+            fontWeight: FontWeight.w700,
+            color: c.primary,
+          ),
         ),
       ),
     );
@@ -83,7 +91,10 @@ class GradientAvatar extends StatelessWidget {
   final String name;
   final double size;
 
-  const GradientAvatar({super.key, required this.name, this.size = 40});
+  /// Profil rasmi — bo'lmasa yoki yuklanmasa bosh harflar ko'rsatiladi.
+  final String? imageUrl;
+
+  const GradientAvatar({super.key, required this.name, this.size = 40, this.imageUrl});
 
   @override
   Widget build(BuildContext context) {
@@ -99,15 +110,51 @@ class GradientAvatar extends StatelessWidget {
           colors: [AppColors.c60A5FA, AppColors.c1D4ED8],
         ),
       ),
-      child: Text(
-        InitialsAvatar.initialsOf(name),
-        style: TextStyle(
-          fontFamily: AppTextStyles.fontFamily,
-          fontSize: size * 0.35,
-          fontWeight: FontWeight.w700,
-          color: AppColors.cFFFFFF,
+      clipBehavior: Clip.antiAlias,
+      child: AvatarImage(
+        url: imageUrl,
+        fallback: Text(
+          InitialsAvatar.initialsOf(name),
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: size * 0.35,
+            fontWeight: FontWeight.w700,
+            color: AppColors.cFFFFFF,
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Doira ichidagi rasm: tarmoq (`https://…`) yoki lokal fayl (`file://…`);
+/// bo'lmasa yoki xato bo'lsa — [fallback].
+class AvatarImage extends StatelessWidget {
+  final String? url;
+  final Widget fallback;
+
+  const AvatarImage({super.key, required this.url, required this.fallback});
+
+  @override
+  Widget build(BuildContext context) {
+    final value = url;
+    if (value == null || value.isEmpty) return fallback;
+    if (value.startsWith('file:')) {
+      return Image.file(
+        File(Uri.parse(value).toFilePath()),
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    }
+    return CachedNetworkImage(
+      imageUrl: value,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      placeholder: (_, __) => fallback,
+      errorWidget: (_, __, ___) => fallback,
     );
   }
 }

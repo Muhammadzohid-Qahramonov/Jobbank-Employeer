@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../src.dart';
 
-/// 6 ta alohida katakli SMS kod maydoni (dizayn E1.2): to'ldirilgani — och
+/// SMS kod kataklari ([AppConstants.otpLength] ta) (dizayn E1.2): to'ldirilgani — och
 /// ko'k, joriysi — ko'k hoshiya va kursor, bo'shi — oq.
 ///
 /// Ustida ko'rinmas [TextField] — tizim klaviaturasi va SMS avto-to'ldirish ishlaydi.

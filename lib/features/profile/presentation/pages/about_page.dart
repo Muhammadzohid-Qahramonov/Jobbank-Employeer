@@ -2,8 +2,32 @@ import '../../../../src.dart';
 
 /// "Biz haqimizda" (dizayn E8.4): gradient sarlavha va ko'rsatkichlar,
 /// missiya va 4 ta qadriyat kartasi.
-class AboutPage extends StatelessWidget {
+class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
+
+  @override
+  State<AboutPage> createState() => _AboutPageState();
+}
+
+class _AboutPageState extends State<AboutPage> {
+  ({int providers, int orders, double rating})? _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    sl<AppConfigService>().stats().then((value) {
+      if (mounted && value != null) setState(() => _stats = value);
+    });
+  }
+
+  /// 1234 → "1 200+", 15430 → "15 000+".
+  static String _rounded(int value) {
+    if (value < 100) return '$value';
+    final step = value >= 10000 ? 1000 : 100;
+    final down = value ~/ step * step;
+    final text = down.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
+    return '$text+';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,11 +41,12 @@ class AboutPage extends StatelessWidget {
       (svgs.heartBold, AppColors.cEF4444),
       (svgs.graph, AppColors.c16A34A),
     ];
-    // API: ko'rsatkichlar serverdan (umumiy statistika) olinadi.
+    // `GET /public/stats`; yuklanmaguncha — statik qiymatlar.
+    final remote = _stats;
     final stats = [
-      ('1 200+', s.specialistsShort),
-      ('15 000+', s.ordersShortLower),
-      ('4.8', s.ratingLower),
+      (remote == null ? '1 200+' : _rounded(remote.providers), s.specialistsShort),
+      (remote == null ? '15 000+' : _rounded(remote.orders), s.ordersShortLower),
+      (remote == null || remote.rating <= 0 ? '4.8' : remote.rating.toStringAsFixed(1), s.ratingLower),
     ];
     Widget valueCard(int i) => Container(
           padding: const EdgeInsets.all(14),

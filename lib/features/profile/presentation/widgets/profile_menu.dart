@@ -16,12 +16,14 @@ class ProfileMenuGroup extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(24),
         border: isDark ? Border.all(color: c.border) : null,
+        // Tungi rejimda soya yo'q — faqat chegara (dizayn E8.1 Dark).
         boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F1F4D).withValues(alpha: isDark ? 0.25 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
+          if (!isDark)
+            BoxShadow(
+              color: const Color(0xFF0F1F4D).withValues(alpha: 0.05),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
         ],
       ),
       child: Material(

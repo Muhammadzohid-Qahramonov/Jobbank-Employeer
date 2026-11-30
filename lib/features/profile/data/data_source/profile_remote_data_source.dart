@@ -4,6 +4,12 @@ abstract interface class ProfileRemoteDataSource {
   Future<MasterProfileEntity> getProfile();
 
   Future<MasterProfileEntity> updateProfile(MasterProfileEntity profile);
+
+  /// `POST /provider/profile/avatar` (multipart `avatar`, ≤ 800 KB).
+  Future<MasterProfileEntity> uploadAvatar(String path);
+
+  /// `DELETE /provider/profile/avatar`.
+  Future<MasterProfileEntity> deleteAvatar();
 }
 
 @LazySingleton(as: ProfileRemoteDataSource)
@@ -44,23 +50,36 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         ExperienceLevel.custom => profile.experienceYears,
       };
 
+  /// Server rasm qo'yilmaganda `ui-avatars.com` havolasini qaytaradi — bu
+  /// holda ilovadagi bosh harfli avatar ko'rsatiladi.
+  static String? _avatar(dynamic value) {
+    final url = jsonStringOrNull(value);
+    if (url == null || url.isEmpty || url.contains('ui-avatars.com')) return null;
+    return ApiConst.imageUrl(url);
+  }
+
   /// `GET /provider/profile` → `profile` + `statistics`.
   static MasterProfileEntity _fromJson(Map<String, dynamic> data) {
     final profile = jsonMap(data['profile'] ?? data['user'] ?? data);
     final stats = jsonMap(data['statistics']);
     final years = jsonInt(profile['experience']);
     final category = profile['category'];
+    final kinds = <ServiceKind>[
+      for (final c in jsonList(profile['categories'])) CatalogResolver.kindOf(c),
+    ];
+    if (kinds.isEmpty && category != null) kinds.add(CatalogResolver.kindOf(category));
     return MasterProfileEntity(
       fullName: jsonString(profile['full_name']),
       phone: PhoneUtils.toPlus998(jsonString(profile['phone'])),
-      specialties: category == null ? const [] : [CatalogResolver.kindOf(category)],
+      specialties: kinds.toSet().toList(),
       experience: _level(years),
       experienceYears: years,
       about: jsonString(profile['description']),
-      verified: jsonBool(profile['is_verified']),
+      verified: jsonBool(profile['is_myid_verified']) || jsonBool(profile['is_verified']),
       completedOrders: jsonInt(stats['completed_orders'] ?? profile['total_jobs']),
       rating: jsonDouble(profile['rating'] ?? stats['average_rating']),
       reviewsCount: jsonInt(stats['total_reviews']),
+      avatarUrl: _avatar(profile['avatar']),
     );
   }
 
@@ -76,8 +95,9 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     });
   }
 
-  /// `PUT /provider/profile` — F.I.Sh, tavsif, tajriba va asosiy yo'nalish
-  /// (API bitta `category_id` qabul qiladi — birinchi mutaxassislik).
+  /// `PUT /provider/profile` — F.I.Sh (MyID bilan tasdiqlangan bo'lsa server
+  /// e'tiborsiz qoldiradi), tavsif, tajriba va mutaxassisliklar (`category_ids`).
+  /// Saqlangach profil qayta o'qiladi (statistika va kategoriyalar bilan).
   @override
   Future<MasterProfileEntity> updateProfile(MasterProfileEntity profile) async {
     if (StaticMode.enabled) {
@@ -85,31 +105,59 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       return _profile = profile;
     }
     return dioGuard(() async {
-      final categoryId =
-          profile.specialties.isEmpty ? null : await _catalog.categoryIdOf(profile.specialties.first);
+      final categoryIds = await _catalog.categoryIdsOf(profile.specialties);
+      final fullName = profile.fullName.trim().isEmpty ? _profile.fullName.trim() : profile.fullName.trim();
       final response = await _dio.put(
         ApiConst.profile,
         data: {
-          'full_name': profile.fullName.trim(),
+          'full_name': fullName,
           'description': profile.about.trim(),
           'experience': _years(profile),
-          if (categoryId != null) 'category_id': categoryId,
+          if (categoryIds.isNotEmpty) 'category_ids': categoryIds,
+          if (categoryIds.isNotEmpty) 'category_id': categoryIds.first,
         },
       );
       ApiEnvelope.ensure(response.data);
-      // API faqat bitta yo'nalishni saqlaydi — qolganlari sessiya davomida lokal.
-      return _profile = MasterProfileEntity(
-        fullName: profile.fullName,
-        phone: _profile.phone,
-        specialties: profile.specialties,
-        experience: profile.experience,
+      final local = profile.copyWith(
+        fullName: fullName,
         experienceYears: _years(profile),
-        about: profile.about,
-        verified: _profile.verified,
-        completedOrders: _profile.completedOrders,
-        rating: _profile.rating,
-        reviewsCount: _profile.reviewsCount,
+        avatarUrl: _profile.avatarUrl,
       );
+      try {
+        final fresh = await _dio.get(ApiConst.profile);
+        return _profile = _fromJson(ApiEnvelope.dataMap(fresh.data));
+      } catch (_) {
+        return _profile = local;
+      }
+    });
+  }
+
+  @override
+  Future<MasterProfileEntity> uploadAvatar(String path) async {
+    if (StaticMode.enabled) {
+      await StaticMode.delay();
+      return _profile = _profile.copyWith(avatarUrl: Uri.file(path).toString());
+    }
+    return dioGuard(() async {
+      final form = FormData.fromMap({
+        'avatar': await MultipartFile.fromFile(path, filename: path.split(Platform.pathSeparator).last),
+      });
+      final response = await _dio.post(ApiConst.profileAvatar, data: form);
+      final url = _avatar(ApiEnvelope.dataMap(response.data)['avatar_url']);
+      return _profile = _profile.copyWith(avatarUrl: url, clearAvatar: url == null);
+    });
+  }
+
+  @override
+  Future<MasterProfileEntity> deleteAvatar() async {
+    if (StaticMode.enabled) {
+      await StaticMode.delay(300);
+      return _profile = _profile.copyWith(clearAvatar: true);
+    }
+    return dioGuard(() async {
+      final response = await _dio.delete(ApiConst.profileAvatar);
+      ApiEnvelope.ensure(response.data);
+      return _profile = _profile.copyWith(clearAvatar: true);
     });
   }
 }

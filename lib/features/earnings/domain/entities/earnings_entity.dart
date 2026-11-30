@@ -3,16 +3,33 @@ import '../../../../src.dart';
 /// Hisobot davri (dizayn: Hafta · Oy · Yil).
 enum EarningsPeriod { week, month, year }
 
+/// Daromad so'rovi: davr yoki qo'lda tanlangan oraliq ([from] — [to]).
+class EarningsQuery extends Equatable {
+  final EarningsPeriod period;
+  final DateTime? from;
+  final DateTime? to;
+
+  const EarningsQuery(this.period, {this.from, this.to});
+
+  bool get isCustom => from != null && to != null;
+
+  @override
+  List<Object?> get props => [period, from, to];
+}
+
 /// Grafikdagi bitta ustun ("Pa — 410 000").
 class EarningsBar extends Equatable {
-  /// Ustun ostidagi yozuv ("Du", "1-hafta", "Yan").
   final String label;
   final int amount;
 
-  const EarningsBar(this.label, this.amount);
+  /// Tayyor yozuv (qo'lda tanlangan oraliqda: kun yoki oy). `null` — davr
+  /// bo'yicha [label] dan yasaladi.
+  final String? caption;
+
+  const EarningsBar(this.label, this.amount, {this.caption});
 
   @override
-  List<Object?> get props => [label, amount];
+  List<Object?> get props => [label, amount, caption];
 }
 
 /// So'nggi tushum.

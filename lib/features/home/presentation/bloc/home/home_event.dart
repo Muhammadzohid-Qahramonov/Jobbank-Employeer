@@ -8,7 +8,13 @@ sealed class HomeEvent extends Equatable {
 }
 
 class HomeStarted extends HomeEvent {
-  const HomeStarted();
+  /// `true` — fon yangilanishi: skelet/xato ko'rsatilmaydi, eski ma'lumot qoladi.
+  final bool silent;
+
+  /// Pull-to-refresh tugaganini bildiradi.
+  final RefreshSignal? done;
+
+  const HomeStarted({this.silent = false, this.done});
 }
 
 class HomeOnlineToggled extends HomeEvent {

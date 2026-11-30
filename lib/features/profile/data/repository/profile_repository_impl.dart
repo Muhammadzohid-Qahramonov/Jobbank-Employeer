@@ -13,4 +13,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Either<Failure, MasterProfileEntity>> updateProfile(MasterProfileEntity profile) =>
       safeCall(() => _remote.updateProfile(profile));
+
+  @override
+  Future<Either<Failure, MasterProfileEntity>> uploadAvatar(String path) =>
+      safeCall(() => _remote.uploadAvatar(path));
+
+  @override
+  Future<Either<Failure, MasterProfileEntity>> deleteAvatar() => safeCall(_remote.deleteAvatar);
 }

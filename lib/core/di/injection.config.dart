@@ -187,6 +187,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i603.CatalogResolver>(
       () => _i603.CatalogResolver(gh<_i603.Dio>()),
     );
+    gh.lazySingleton<_i603.AppConfigService>(
+      () => _i603.AppConfigService(gh<_i603.Dio>()),
+    );
     gh.lazySingleton<_i603.SettingsRepository>(
       () => _i118.SettingsRepositoryImpl(gh<_i603.SettingsLocalDataSource>()),
     );
@@ -197,7 +200,10 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i288.EarningsRemoteDataSourceImpl(gh<_i603.Dio>()),
     );
     gh.lazySingleton<_i115.HomeRemoteDataSource>(
-      () => _i115.HomeRemoteDataSourceImpl(gh<_i603.Dio>()),
+      () => _i115.HomeRemoteDataSourceImpl(
+        gh<_i603.Dio>(),
+        gh<_i603.GeolocatorService>(),
+      ),
     );
     gh.lazySingleton<_i144.MyServicesRemoteDataSource>(
       () => _i144.MyServicesRemoteDataSourceImpl(
@@ -213,7 +219,10 @@ extension GetItInjectableX on _i174.GetIt {
       ),
     );
     gh.lazySingleton<_i466.WorkRemoteDataSource>(
-      () => _i466.WorkRemoteDataSourceImpl(gh<_i603.Dio>()),
+      () => _i466.WorkRemoteDataSourceImpl(
+        gh<_i603.Dio>(),
+        gh<_i603.CatalogResolver>(),
+      ),
     );
     gh.lazySingleton<_i271.OrdersRemoteDataSource>(
       () => _i271.OrdersRemoteDataSourceImpl(gh<_i603.Dio>()),

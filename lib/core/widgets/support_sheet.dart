@@ -10,6 +10,8 @@ abstract class SupportSheet {
         final s = sheetContext.s;
         final c = sheetContext.color;
         final launcher = sl<UrlLauncherService>();
+        // `GET /public/app-config` → `support` (yuklanmagan bo'lsa — standart).
+        final config = sl<AppConfigService>().current;
         return AppSheetBody(
           title: s.support,
           subtitle: s.supportHint,
@@ -17,20 +19,20 @@ abstract class SupportSheet {
             SheetActionTile(
               icon: sheetContext.appSvgs.sendBold,
               title: s.writeInTelegram,
-              subtitle: '@${AppConstants.supportTelegram}',
+              subtitle: '@${config.supportTelegram}',
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                launcher.launchInBrowser('https://t.me/${AppConstants.supportTelegram}');
+                launcher.launchInBrowser('https://t.me/${config.supportTelegram}');
               },
             ),
             SheetActionTile(
               icon: sheetContext.appSvgs.calling,
               color: c.success,
               title: s.makeCall,
-              subtitle: AppConstants.supportPhoneLabel,
+              subtitle: PhoneUtils.pretty(config.supportPhone),
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                launcher.makePhoneCall(AppConstants.supportPhone);
+                launcher.makePhoneCall(config.supportPhone);
               },
             ),
             Container(

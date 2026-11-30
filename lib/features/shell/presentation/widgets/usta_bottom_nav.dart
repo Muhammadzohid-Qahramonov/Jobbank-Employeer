@@ -70,7 +70,10 @@ class UstaBottomNav extends StatelessWidget {
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => context.push(AppRoutes.serviceForm),
+              onTap: () {
+                PressEffect.light();
+                context.push(AppRoutes.serviceForm);
+              },
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -140,33 +143,40 @@ class _CreateFab extends StatelessWidget {
     return Semantics(
       button: true,
       label: context.s.newShort,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 56,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment(-0.72, -0.72),
-              end: Alignment(0.72, 0.72),
-              colors: [AppColors.c60A5FA, AppColors.c1D4ED8],
-            ),
-            border: Border.all(
-              color: isDark ? context.color.background : AppColors.cFFFFFF,
-              width: 4,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.c2563EB.withValues(alpha: 0.32),
-                blurRadius: 18,
-                spreadRadius: -2,
-                offset: const Offset(0, 8),
+      child: PressEffect(
+        scale: 0.9,
+        opacity: 1,
+        child: GestureDetector(
+          onTap: () {
+            PressEffect.light();
+            onTap();
+          },
+          child: Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment(-0.72, -0.72),
+                end: Alignment(0.72, 0.72),
+                colors: [AppColors.c60A5FA, AppColors.c1D4ED8],
               ),
-            ],
+              border: Border.all(
+                color: isDark ? context.color.background : AppColors.cFFFFFF,
+                width: 4,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.c2563EB.withValues(alpha: 0.32),
+                  blurRadius: 18,
+                  spreadRadius: -2,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: AppSvgIcon(context.appSvgs.plusLine, size: 26, color: AppColors.cFFFFFF),
           ),
-          child: AppSvgIcon(context.appSvgs.plusLine, size: 26, color: AppColors.cFFFFFF),
         ),
       ),
     );
@@ -199,38 +209,45 @@ class _NavItem extends StatelessWidget {
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 52,
-              height: 28,
-              decoration: BoxDecoration(
-                color: selected ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Badge(
-                isLabelVisible: badge > 0,
-                label: Text('$badge'),
-                offset: const Offset(-8, -2),
-                child: Center(
-                  child: AppSvgIcon(selected ? activeIcon : icon, color: color, size: 22),
+        onTap: () {
+          if (!selected) PressEffect.selection();
+          onTap();
+        },
+        child: PressEffect(
+          scale: 0.9,
+          opacity: 1,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 52,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: selected ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Badge(
+                  isLabelVisible: badge > 0,
+                  label: Text('$badge'),
+                  offset: const Offset(-8, -2),
+                  child: Center(
+                    child: AppSvgIcon(selected ? activeIcon : icon, color: color, size: 22),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.appTextTheme.navLabel.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.appTextTheme.navLabel.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

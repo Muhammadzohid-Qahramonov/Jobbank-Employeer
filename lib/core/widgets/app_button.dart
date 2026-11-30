@@ -213,6 +213,8 @@ class AppButton extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: disabled ? null : onPressed,
+        splashColor: fg.withValues(alpha: 0.14),
+        highlightColor: fg.withValues(alpha: 0.06),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding ?? (height >= 44 ? 20 : 12)),
           child: Center(widthFactor: 1, child: child),
@@ -222,10 +224,13 @@ class AppButton extends StatelessWidget {
 
     return Opacity(
       opacity: onPressed == null && !loading ? 0.5 : 1,
-      child: SizedBox(
-        height: height,
-        width: expand ? double.infinity : null,
-        child: button,
+      child: PressEffect(
+        enabled: !disabled,
+        child: SizedBox(
+          height: height,
+          width: expand ? double.infinity : null,
+          child: button,
+        ),
       ),
     );
   }

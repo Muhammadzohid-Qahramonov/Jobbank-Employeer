@@ -6,8 +6,9 @@ abstract interface class AuthRemoteDataSource {
   /// kodini so'rash.
   Future<bool> sendCode(String phone, {bool register = false});
 
-  /// Kirish kodini tekshiradi va tokenni saqlaydi.
-  Future<void> verifyCode(String phone, String code);
+  /// Kirish kodini tekshiradi va tokenni saqlaydi. [isNewUser] bo'lsa —
+  /// ro'yxatdan o'tish kodini tekshirib, `register_token` qaytaradi.
+  Future<String> verifyCode(String phone, String code, {bool isNewUser = false});
 
   /// Ro'yxatdan o'tish (SMS kod bilan) — tokenni saqlaydi.
   Future<void> submitRegistration(RegistrationEntity registration);
@@ -17,6 +18,12 @@ abstract interface class AuthRemoteDataSource {
 
   /// Saqlangan token bormi.
   Future<bool> hasSession();
+
+  /// Akkauntni o'chirish uchun SMS kod.
+  Future<void> sendDeleteAccountCode();
+
+  /// SMS kod bilan akkauntni o'chirish (faol buyurtma bo'lsa — 409).
+  Future<void> deleteAccount(String code);
 }
 
 /// Mobil API (`/api/mobile/v1/auth/*`, Laravel Sanctum Bearer token).
@@ -64,20 +71,30 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> verifyCode(String phone, String code) async {
+  Future<String> verifyCode(String phone, String code, {bool isNewUser = false}) async {
     if (StaticMode.enabled) {
       await StaticMode.delay();
       if (code.length != AppConstants.otpLength) {
         throw const ServerException("Kod noto'g'ri", statusCode: 422);
       }
-      return;
+      return code;
     }
-    await dioGuard(() async {
+    if (isNewUser) {
+      // `POST /auth/verify-code` → `register_token` (60 daqiqa, bir martalik).
+      return dioGuard(() async {
+        final response = await _dio.post(ApiConst.verifyCode, data: {'phone': _phone(phone), 'code': code});
+        final token = jsonStringOrNull(ApiEnvelope.dataMap(response.data)['register_token']);
+        if (token == null) throw const ServerException("Kod noto'g'ri");
+        return token;
+      });
+    }
+    return dioGuard(() async {
       final response = await _dio.post(
         ApiConst.loginOtp,
         data: {'phone': _phone(phone), 'code': code},
       );
       await _signIn(response.data);
+      return '';
     });
   }
 
@@ -87,28 +104,34 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       await StaticMode.delay(800);
       return;
     }
+    if (registration.smsCode.isEmpty) {
+      // `verify-code` tokeni yo'qolgan — qaytadan kod so'rash kerak.
+      throw ServerException(AppStrings(AppLocale.current).registerTokenMissing, statusCode: 422);
+    }
     await dioGuard(() async {
-      final kind = registration.specialties.isEmpty ? null : registration.specialties.first;
-      final categoryId = kind == null ? null : await _catalog.categoryIdOf(kind);
+      final categoryIds = await _catalog.categoryIdsOf(registration.specialties);
       final regionId = await _catalog.tashkentId();
-      final districtId =
-          registration.districts.isEmpty ? null : await _catalog.districtIdOf(registration.districts.first);
+      final districtIds = await _catalog.districtIdsOf(registration.districts);
       final response = await _dio.post(
         ApiConst.register,
         data: {
           'phone': _phone(registration.phone),
-          'code': registration.smsCode,
+          // `verify-code` dan olingan `register_token` (bir martalik).
+          'register_token': registration.smsCode,
           'full_name': registration.fullName.trim(),
           'role': AppConstants.providerRole,
           'experience': registration.years,
-          if (categoryId != null) 'category_id': categoryId,
+          if (categoryIds.isNotEmpty) 'category_ids': categoryIds,
+          if (categoryIds.isNotEmpty) 'category_id': categoryIds.first,
           if (regionId != null) 'region_id': regionId,
-          if (districtId != null) 'district_id': districtId,
+          if (districtIds.isNotEmpty) 'district_ids': districtIds,
+          if (districtIds.isNotEmpty) 'district_id': districtIds.first,
+          'schedule': WorkRemoteDataSourceImpl.scheduleJson(
+            WorkSettingsEntity(days: registration.days),
+          ),
         },
       );
       await _signIn(response.data);
-      // API: ish jadvali va bir nechta tuman uchun endpoint hali yo'q —
-      // ular lokal sozlamalarda saqlanadi (WorkSettingsBloc).
     });
   }
 
@@ -138,4 +161,23 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<bool> hasSession() async => StaticMode.enabled ? false : _tokens.hasToken();
+
+  @override
+  Future<void> sendDeleteAccountCode() async {
+    if (StaticMode.enabled) return StaticMode.delay();
+    await dioGuard(() async {
+      final response = await _dio.post(ApiConst.accountSendCode);
+      ApiEnvelope.ensure(response.data);
+    });
+  }
+
+  @override
+  Future<void> deleteAccount(String code) async {
+    if (StaticMode.enabled) return StaticMode.delay();
+    await dioGuard(() async {
+      final response = await _dio.delete(ApiConst.account, data: {'code': code});
+      ApiEnvelope.ensure(response.data);
+    });
+    await _tokens.clear();
+  }
 }

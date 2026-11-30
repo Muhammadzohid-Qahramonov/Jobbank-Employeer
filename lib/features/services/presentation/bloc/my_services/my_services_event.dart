@@ -8,7 +8,13 @@ sealed class MyServicesEvent extends Equatable {
 }
 
 class MyServicesStarted extends MyServicesEvent {
-  const MyServicesStarted();
+  /// `true` — fon yangilanishi: skelet/xato ko'rsatilmaydi, eski ma'lumot qoladi.
+  final bool silent;
+
+  /// Pull-to-refresh tugaganini bildiradi.
+  final RefreshSignal? done;
+
+  const MyServicesStarted({this.silent = false, this.done});
 }
 
 class MyServiceSaved extends MyServicesEvent {

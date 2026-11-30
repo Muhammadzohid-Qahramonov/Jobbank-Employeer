@@ -10,17 +10,19 @@ abstract interface class MyServicesRemoteDataSource {
 
   /// Xizmatni butunlay o'chirish.
   Future<void> delete(String id);
+
+  /// Xizmat bo'yicha so'nggi sharhlar.
+  Future<List<ReviewEntity>> getReviews(String id, {int limit = 2});
 }
 
 /// Mening xizmatlarim (E4.1–E4.6) — mobil API:
-/// `GET /provider/services?status=all`, `POST /provider/services`,
-/// `PUT /provider/services/{id}` (rasm bilan — `POST` + `_method=PUT`),
-/// `DELETE /provider/services/{id}`.
-///
-/// API'da xizmat nomi va tavsifi uch tilda majburiy (`title_uz/ru/en`,
-/// `description_uz/ru/en`) — usta bitta matn kiritadi, u uchala tilga
-/// yoziladi. Taxminiy davomiylik, ko'rishlar va kafolat uchun maydon yo'q —
-/// davomiylik sessiya davomida lokal saqlanadi.
+/// * `GET /provider/services?status=all`, `GET /provider/services/{id}`;
+/// * `POST /provider/services`, `PUT /provider/services/{id}` (faqat
+///   `title_uz`, `description_uz` majburiy; `duration_minutes`, `warranty_months`);
+/// * rasmlar: `POST /provider/services/{id}/images` (multipart `images[]`,
+///   jami ≤ 6), `DELETE /provider/services/{id}/images/{image_id}`;
+/// * `DELETE /provider/services/{id}`;
+/// * sharhlar: `GET /provider/services/{id}/reviews`.
 @LazySingleton(as: MyServicesRemoteDataSource)
 class MyServicesRemoteDataSourceImpl implements MyServicesRemoteDataSource {
   final Dio _dio;
@@ -28,9 +30,8 @@ class MyServicesRemoteDataSourceImpl implements MyServicesRemoteDataSource {
 
   MyServicesRemoteDataSourceImpl(this._dio, this._catalog);
 
-  /// API rejimida oxirgi yuklangan ro'yxat va lokal davomiyliklar.
+  /// API rejimida oxirgi yuklangan ro'yxat.
   List<MasterServiceEntity> _cache = [];
-  final Map<String, int?> _durations = {};
 
   final List<MasterServiceEntity> _static = [
     MasterServiceEntity(
@@ -124,53 +125,77 @@ class MyServicesRemoteDataSourceImpl implements MyServicesRemoteDataSource {
     return jsonStringOrNull(json['${key}_$lang']) ?? jsonString(json['${key}_uz'] ?? json[key]);
   }
 
-  MasterServiceEntity _fromJson(Map<String, dynamic> json) {
-    final id = jsonString(json['id']);
+  static MasterServiceEntity _fromJson(Map<String, dynamic> json) {
+    final images = <ServiceImageEntity>[
+      for (final item in jsonList(json['images']))
+        if (jsonStringOrNull(jsonMap(item)['url']) case final url?)
+          ServiceImageEntity(jsonInt(jsonMap(item)['id']), ApiConst.imageUrl(url)),
+    ];
     final image = jsonStringOrNull(json['image']);
+    if (images.isEmpty && image != null) images.add(ServiceImageEntity(0, ApiConst.imageUrl(image)));
     return MasterServiceEntity(
-      id: id,
+      id: jsonString(json['id']),
       title: _localized(json, 'title'),
       kind: CatalogResolver.kindOf(json['category']),
       price: jsonDouble(json['price']).round(),
       unit: _unit(jsonStringOrNull(json['type_price'])),
-      durationMinutes: _durations[id],
+      durationMinutes: jsonIntOrNull(json['duration_minutes']),
       description: _localized(json, 'description'),
       active: jsonBool(json['is_active'], true),
-      imageUrl: image == null ? null : ApiConst.imageUrl(image),
+      images: images,
+      warrantyMonths: jsonIntOrNull(json['warranty_months']),
       createdAt: jsonDate(json['created_at'])?.toLocal(),
-      views: jsonInt(json['views']),
+      views: jsonInt(json['views_count']),
       ordersCount: jsonInt(json['orders_count']),
-      rating: jsonDouble(json['rating'] ?? json['average_rating']),
+      rating: jsonDouble(json['average_rating']),
+      reviewsCount: jsonInt(json['reviews_count']),
     );
   }
 
-  /// `POST|PUT` tanasi (rasm bo'lsa — multipart).
-  Future<Object> _body(MasterServiceEntity service, {bool update = false}) async {
+  /// `POST|PUT` tanasi (JSON). Rasmlar alohida endpoint orqali yuklanadi.
+  Future<Map<String, dynamic>> _body(MasterServiceEntity service) async {
     final categoryId = await _catalog.categoryIdOf(service.kind);
     if (categoryId == null) {
       throw const ServerException("Kategoriya topilmadi. Internetni tekshirib, qayta urinib ko'ring.");
     }
     final title = service.title.trim();
     final description = service.description.trim().isEmpty ? title : service.description.trim();
-    final fields = <String, dynamic>{
+    return {
       'category_id': categoryId,
       'title_uz': title,
-      'title_ru': title,
-      'title_en': title,
       'description_uz': description,
-      'description_ru': description,
-      'description_en': description,
       'price': service.price,
       'type_price': _typePrice(service.unit),
       'is_active': service.active ? 1 : 0,
+      if (service.durationMinutes != null) 'duration_minutes': service.durationMinutes,
+      if (service.warrantyMonths != null) 'warranty_months': service.warrantyMonths,
     };
-    final path = service.localImagePath;
-    if (path == null || path.isEmpty) return fields;
-    return FormData.fromMap({
-      ...fields,
-      if (update) '_method': 'PUT',
-      'image': await MultipartFile.fromFile(path, filename: path.split(Platform.pathSeparator).last),
-    });
+  }
+
+  /// Rasmlarni sinxronlash: o'chirilganlar (asosiy `id = 0` — oxirida) va
+  /// yangi fayllar.
+  Future<void> _syncImages(int id, MasterServiceEntity service) async {
+    final removed = [...service.removedImageIds]..sort((a, b) => b.compareTo(a));
+    for (final imageId in removed) {
+      await _dio.delete(ApiConst.serviceImage(id, imageId));
+    }
+    if (service.localImages.isEmpty) return;
+    final form = FormData();
+    for (final path in service.localImages) {
+      form.files.add(MapEntry(
+        'images[]',
+        await MultipartFile.fromFile(path, filename: path.split(Platform.pathSeparator).last),
+      ));
+    }
+    final response = await _dio.post(ApiConst.serviceImages(id), data: form);
+    ApiEnvelope.ensure(response.data);
+  }
+
+  /// `GET /provider/services/{id}` — to'liq ma'lumot (rasmlar, tavsif...).
+  Future<MasterServiceEntity> _fetch(int id) async {
+    final response = await _dio.get(ApiConst.service(id));
+    final data = ApiEnvelope.dataMap(response.data);
+    return _fromJson(jsonMap(data['service'] ?? data));
   }
 
   void _store(MasterServiceEntity service) {
@@ -192,7 +217,7 @@ class MyServicesRemoteDataSourceImpl implements MyServicesRemoteDataSource {
     }
     return dioGuard(() async {
       final response = await _dio.get(ApiConst.services, queryParameters: {'status': 'all', 'per_page': 50, 'page': 1});
-      _cache = [for (final json in ApiEnvelope.list(response.data, 'services')) _fromJson(json)];
+      _cache = [for (final json in ApiEnvelope.list(response.data, 'items')) _fromJson(json)];
       return List.unmodifiable(_cache);
     });
   }
@@ -211,36 +236,19 @@ class MyServicesRemoteDataSourceImpl implements MyServicesRemoteDataSource {
     }
     final isNew = int.tryParse(service.id) == null;
     return dioGuard(() async {
-      final body = await _body(service, update: !isNew);
-      final Response<dynamic> response;
-      if (isNew) {
-        response = await _dio.post(ApiConst.services, data: body);
-      } else if (body is FormData) {
-        // Multipart'da PUT ishlamaydi — `POST` + `_method=PUT`.
-        response = await _dio.post(ApiConst.service(int.parse(service.id)), data: body);
-      } else {
-        response = await _dio.put(ApiConst.service(int.parse(service.id)), data: body);
-      }
+      final body = await _body(service);
+      final Response<dynamic> response = isNew
+          ? await _dio.post(ApiConst.services, data: body)
+          : await _dio.put(ApiConst.service(int.parse(service.id)), data: body);
       final data = ApiEnvelope.dataMap(response.data);
-      final json = jsonMap(data['service']);
-      final id = jsonStringOrNull(json['id']) ?? service.id;
-      _durations[id] = service.durationMinutes;
-      final image = jsonStringOrNull(json['image']);
-      final saved = MasterServiceEntity(
-        id: id,
-        title: service.title,
-        kind: service.kind,
-        price: service.price,
-        unit: service.unit,
-        durationMinutes: service.durationMinutes,
-        description: service.description,
-        active: service.active,
-        imageUrl: image == null ? service.imageUrl : ApiConst.imageUrl(image),
-        createdAt: service.createdAt ?? DateTime.now(),
-        views: service.views,
-        ordersCount: service.ordersCount,
-        rating: service.rating,
-      );
+      final id = jsonIntOrNull(jsonMap(data['service'])['id']) ?? int.parse(service.id);
+      await _syncImages(id, service);
+      MasterServiceEntity saved;
+      try {
+        saved = await _fetch(id);
+      } catch (_) {
+        saved = service.copyWith(localImages: const [], removedImageIds: const []);
+      }
       _store(saved);
       return saved;
     });
@@ -254,8 +262,10 @@ class MyServicesRemoteDataSourceImpl implements MyServicesRemoteDataSource {
       await StaticMode.delay(200);
       return _static[index] = _static[index].copyWith(active: active);
     }
-    // PUT barcha asosiy maydonlarni talab qiladi — joriy qiymatlar bilan yuboramiz.
-    return save(_cache[index].copyWith(active: active));
+    // PUT barcha asosiy maydonlarni talab qiladi, ro'yxatda esa tavsif yo'q —
+    // avval to'liq xizmatni olamiz.
+    final full = await dioGuard(() => _fetch(int.parse(id)));
+    return save(full.copyWith(active: active, localImages: const [], removedImageIds: const []));
   }
 
   @override
@@ -269,6 +279,20 @@ class MyServicesRemoteDataSourceImpl implements MyServicesRemoteDataSource {
       final response = await _dio.delete(ApiConst.service(int.parse(id)));
       ApiEnvelope.ensure(response.data);
       _cache.removeWhere((s) => s.id == id);
+    });
+  }
+
+  @override
+  Future<List<ReviewEntity>> getReviews(String id, {int limit = 2}) async {
+    if (StaticMode.enabled) return const [];
+    final serviceId = int.tryParse(id);
+    if (serviceId == null) return const [];
+    return dioGuard(() async {
+      final response = await _dio.get(
+        ApiConst.serviceReviews(serviceId),
+        queryParameters: {'per_page': limit, 'page': 1},
+      );
+      return [for (final json in ApiEnvelope.list(response.data, 'items')) ReviewsRemoteDataSourceImpl.fromJson(json)];
     });
   }
 }

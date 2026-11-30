@@ -39,10 +39,11 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
   /// Yuklanayotgan rasm: (raqami, foizi) — statik rejim animatsiyasi.
   (int, double)? _uploading;
 
-  /// API rejimi: server rasmi (`image`) va yangi tanlangan fayl. Server
-  /// xizmatga bitta rasm qabul qiladi.
-  late String? _remoteImage = widget.service?.imageUrl;
-  String? _localImage;
+  /// API rejimi: server rasmlari, yangi tanlangan fayllar va o'chirilganlar
+  /// (jami 6 tagacha).
+  late final List<ServiceImageEntity> _remoteImages = [...?widget.service?.images];
+  final List<String> _localImages = [];
+  final List<int> _removedImages = [];
   Timer? _uploadTimer;
 
   String get _initialDuration {
@@ -107,7 +108,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     if (!StaticMode.enabled) {
       // Rasm saqlashda `image` (multipart) bo'lib yuboriladi.
       final file = await sl<ImagePickerService>().pickImage(camera: source == ImageSourceChoice.camera);
-      if (file != null && mounted) setState(() => _localImage = file.path);
+      if (file != null && mounted) setState(() => _localImages.add(file.path));
       return;
     }
     final next = _photos.isEmpty ? 0 : _photos.last + 1;
@@ -138,8 +139,9 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
         description: _description.text.trim(),
         active: _active,
         photos: StaticMode.enabled ? _photos.length : 0,
-        imageUrl: _localImage == null ? _remoteImage : null,
-        localImagePath: _localImage,
+        images: List.unmodifiable(_remoteImages),
+        localImages: List.unmodifiable(_localImages),
+        removedImageIds: List.unmodifiable(_removedImages),
         // API: kafolat muddati serverdan (ustaning sozlamalari) keladi.
         warrantyMonths: widget.service?.warrantyMonths ?? 3,
         createdAt: widget.service?.createdAt ?? DateTime.now(),
@@ -182,13 +184,9 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     );
     const presets = [30, 60, 120, 180];
     final api = !StaticMode.enabled;
-    final apiImage = _localImage != null
-        ? FileImage(File(_localImage!)) as ImageProvider
-        : (_remoteImage?.isNotEmpty ?? false)
-            ? CachedNetworkImageProvider(_remoteImage!) as ImageProvider
-            : null;
-    final photoCount = api ? (apiImage == null ? 0 : 1) : _photos.length + (_uploading == null ? 0 : 1);
-    final max = api ? 1 : AppConstants.maxServicePhotos;
+    final photoCount =
+        api ? _remoteImages.length + _localImages.length : _photos.length + (_uploading == null ? 0 : 1);
+    const max = AppConstants.maxServicePhotos;
 
     return Scaffold(
       appBar: AppBar(title: Text(_isNew ? s.newService : s.editService)),
@@ -321,15 +319,24 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (api && apiImage != null) ...[
-                  ServicePhotoTile(
-                    image: apiImage,
-                    onRemove: () => setState(() {
-                      _localImage = null;
-                      _remoteImage = null;
-                    }),
-                  ),
-                  const SizedBox(width: 4),
+                if (api) ...[
+                  for (final image in [..._remoteImages]) ...[
+                    ServicePhotoTile(
+                      image: CachedNetworkImageProvider(image.url),
+                      onRemove: () => setState(() {
+                        _remoteImages.remove(image);
+                        _removedImages.add(image.id);
+                      }),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  for (final path in [..._localImages]) ...[
+                    ServicePhotoTile(
+                      image: FileImage(File(path)),
+                      onRemove: () => setState(() => _localImages.remove(path)),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                 ],
                 if (!api)
                   for (final photo in _photos) ...[

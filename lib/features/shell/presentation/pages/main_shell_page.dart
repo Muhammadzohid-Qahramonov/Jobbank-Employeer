@@ -5,8 +5,12 @@ import '../../../../src.dart';
 /// Pastki navigatsiyali asosiy oyna. Har bir tab o'z navigatsiya stekini
 /// saqlaydi (go_router StatefulShellRoute).
 ///
-/// API'da real-vaqt (WebSocket) hali ulanmagan — yangi so'rovlar va
-/// bildirishnomalar har [_pollEvery] da qayta so'raladi.
+/// API'da real-vaqt (WebSocket/Pusher) hali ulanmagan, shuning uchun:
+/// * onlayn paytda buyurtmalar (`provider/orders` + `tezkor/orders/available`)
+///   har [_ordersEvery] da;
+/// * bildirishnomalar har [_notificationsEvery] da;
+/// * ilova fonga o'tganda so'rovlar to'xtaydi, qaytganda bir marta yangilanadi.
+/// Barcha fon so'rovlari "silent" — ekranda skelet/miltillash bo'lmaydi.
 class MainShellPage extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
 
@@ -17,22 +21,33 @@ class MainShellPage extends StatefulWidget {
 }
 
 class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserver {
-  static const Duration _pollEvery = Duration(seconds: 20);
+  static const Duration _tick = Duration(seconds: 20);
+  static const Duration _ordersEvery = Duration(seconds: 20);
+  static const Duration _notificationsEvery = Duration(seconds: 60);
+
+  /// Onlayn paytda joylashuv har 5 daqiqada yuboriladi (`POST /provider/location`).
+  static const Duration _locationEvery = Duration(minutes: 5);
 
   Timer? _timer;
+  DateTime? _lastOrdersAt;
+  DateTime? _lastNotificationsAt;
+  DateTime? _lastLocationAt;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Ilova ochilganda bloclar token bo'lmagan holatda yuklangan bo'lishi
-    // mumkin (kirish / ro'yxatdan o'tishdan oldin) — hammasini qayta yuklaymiz.
+    // Kirish / ro'yxatdan o'tishdan keyin barcha ma'lumotlar bir marta yuklanadi.
     if (!StaticMode.enabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        final now = DateTime.now();
+        _lastOrdersAt = now;
+        _lastNotificationsAt = now;
         context.read<ProfileBloc>().add(const ProfileStarted());
         context.read<HomeBloc>().add(const HomeStarted());
         context.read<OrdersBloc>().add(const OrdersLoaded());
+        context.read<WorkSettingsBloc>().add(const WorkSettingsStarted());
         context.read<MyServicesBloc>().add(const MyServicesStarted());
         context.read<NotificationsBloc>().add(const NotificationsStarted());
       });
@@ -50,7 +65,7 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _refresh();
+      _poll(force: true);
       _startPolling();
     } else if (state == AppLifecycleState.paused) {
       _timer?.cancel();
@@ -60,13 +75,37 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
   void _startPolling() {
     _timer?.cancel();
     if (StaticMode.enabled) return;
-    _timer = Timer.periodic(_pollEvery, (_) => _refresh());
+    _timer = Timer.periodic(_tick, (_) => _poll());
   }
 
-  void _refresh() {
+  static bool _due(DateTime? last, Duration every) =>
+      last == null || DateTime.now().difference(last) >= every;
+
+  void _poll({bool force = false}) {
     if (!mounted || StaticMode.enabled) return;
-    context.read<OrdersBloc>().add(const OrdersRefreshed());
-    context.read<NotificationsBloc>().add(const NotificationsStarted());
+    final online = context.read<HomeBloc>().state.online;
+    final now = DateTime.now();
+    if (force) {
+      // Fondan qaytganda: holat (onlayn/oflayn, bugungi ko'rsatkichlar) ham.
+      context.read<HomeBloc>().add(const HomeStarted(silent: true));
+    }
+    // Oflayn ustaga yangi buyurtma kelmaydi — faqat fondan qaytganda tekshiramiz.
+    if ((online && _due(_lastOrdersAt, _ordersEvery)) || force) {
+      _lastOrdersAt = now;
+      context.read<OrdersBloc>().add(const OrdersRefreshed(silent: true));
+    }
+    if (force || _due(_lastNotificationsAt, _notificationsEvery)) {
+      _lastNotificationsAt = now;
+      context.read<NotificationsBloc>().add(const NotificationsStarted(silent: true));
+    }
+    _reportLocation(online);
+  }
+
+  void _reportLocation(bool online) {
+    final last = _lastLocationAt;
+    if (!online || (last != null && DateTime.now().difference(last) < _locationEvery)) return;
+    _lastLocationAt = DateTime.now();
+    sl<HomeRepository>().reportLocation().ignore();
   }
 
   void _onTap(int index) {

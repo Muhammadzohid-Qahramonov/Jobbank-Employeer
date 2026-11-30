@@ -28,22 +28,24 @@ class SendCodeUseCase extends BaseUseCase<bool, SendCodeParams> {
 class VerifyCodeParams extends Equatable {
   final String phone;
   final String code;
+  final bool isNewUser;
 
-  const VerifyCodeParams({required this.phone, required this.code});
+  const VerifyCodeParams({required this.phone, required this.code, this.isNewUser = false});
 
   @override
-  List<Object?> get props => [phone, code];
+  List<Object?> get props => [phone, code, isNewUser];
 }
 
+/// `Right('')` — kirildi; yangi foydalanuvchida `Right(register_token)`.
 @lazySingleton
-class VerifyCodeUseCase extends BaseUseCase<Unit, VerifyCodeParams> {
+class VerifyCodeUseCase extends BaseUseCase<String, VerifyCodeParams> {
   final AuthRepository _repository;
 
   VerifyCodeUseCase(this._repository);
 
   @override
-  Future<Either<Failure, Unit>> call(VerifyCodeParams params) =>
-      _repository.verifyCode(params.phone, params.code);
+  Future<Either<Failure, String>> call(VerifyCodeParams params) =>
+      _repository.verifyCode(params.phone, params.code, isNewUser: params.isNewUser);
 }
 
 @lazySingleton

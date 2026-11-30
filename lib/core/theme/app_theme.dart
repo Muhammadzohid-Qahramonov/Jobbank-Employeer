@@ -40,11 +40,12 @@ abstract class AppTheme {
     dividerColor: AppColors.cE5E7EB,
 
     // InkWell bosilganda yaltirab ko‘rinadigan rang
-    splashColor: AppColors.c2563EB.newWithOpacity(.12),
-    highlightColor: AppColors.transparent,
+    splashColor: AppColors.c2563EB.newWithOpacity(.10),
+    highlightColor: AppColors.c2563EB.newWithOpacity(.05),
     hoverColor: AppColors.cE8EFFE,
     focusColor: AppColors.cE8EFFE,
-    splashFactory: InkSplash.splashFactory,
+    // Silliq to'lqin (InkSplash dan yumshoqroq va tezroq).
+    splashFactory: InkRipple.splashFactory,
 
     // Disable bo‘lgan (o‘chirilgan) widget rangi
     disabledColor: AppColors.c9CA3AF,
@@ -406,11 +407,12 @@ abstract class AppTheme {
     dividerColor: AppColors.c334360,
 
     // InkWell bosilganda yaltirab ko‘rinadigan rang
-    splashColor: AppColors.c3B82F6.newWithOpacity(.12),
-    highlightColor: AppColors.transparent,
+    splashColor: AppColors.c3B82F6.newWithOpacity(.14),
+    highlightColor: AppColors.cFFFFFF.newWithOpacity(.04),
     hoverColor: AppColors.c1E3563,
     focusColor: AppColors.c1E3563,
-    splashFactory: InkSplash.splashFactory,
+    // Silliq to'lqin (InkSplash dan yumshoqroq va tezroq).
+    splashFactory: InkRipple.splashFactory,
 
     // Disable bo‘lgan (o‘chirilgan) widget rangi
     disabledColor: AppColors.c64748B,

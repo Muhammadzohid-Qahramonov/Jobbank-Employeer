@@ -102,11 +102,17 @@ class OrderDetailPage extends StatelessWidget {
               const SizedBox(width: 4),
             ],
           ),
-          body: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            itemCount: cards.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (_, i) => cards[i],
+          body: AppRefresh(
+            onRefresh: () => RefreshSignal.run(
+              (done) => context.read<OrdersBloc>().add(OrdersRefreshed(silent: true, done: done)),
+            ),
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              itemCount: cards.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (_, i) => cards[i],
+            ),
           ),
           bottomNavigationBar: bottom == null ? null : BottomActionBar(child: bottom),
         );

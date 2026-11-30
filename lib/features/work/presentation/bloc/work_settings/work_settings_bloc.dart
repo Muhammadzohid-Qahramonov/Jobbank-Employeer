@@ -16,13 +16,19 @@ class WorkSettingsBloc extends Bloc<WorkSettingsEvent, WorkSettingsState> {
   }
 
   Future<void> _onStarted(WorkSettingsStarted event, Emitter<WorkSettingsState> emit) async {
-    emit(state.copyWith(status: RequestStatus.loading));
+    if (!event.silent) emit(state.copyWith(status: RequestStatus.loading));
     final result = await _get(const NoParams());
     result.fold(
-      (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
+      (failure) {
+        // Fon yangilanishida xato bo'lsa — eski ma'lumot ko'rinib turadi.
+        if (event.silent && state.status == RequestStatus.success) return;
+        emit(state.copyWith(status: RequestStatus.failure, error: failure.message));
+      },
       (settings) => emit(state.copyWith(status: RequestStatus.success, settings: settings)),
     );
+    event.done?.complete();
   }
+
 
   Future<void> _onSaved(WorkSettingsSaved event, Emitter<WorkSettingsState> emit) async {
     emit(state.copyWith(saveStatus: RequestStatus.loading));

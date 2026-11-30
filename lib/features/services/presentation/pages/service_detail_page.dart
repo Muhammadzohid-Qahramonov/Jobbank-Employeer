@@ -8,8 +8,8 @@ class ServiceDetailPage extends StatelessWidget {
 
   const ServiceDetailPage({super.key, required this.id});
 
-  /// STATIK: xizmat bo'yicha so'nggi sharhlar.
-  // API: GET /services/{id}/reviews?limit=2
+  /// STATIK: xizmat bo'yicha so'nggi sharhlar (API rejimida —
+  /// `GET /provider/services/{id}/reviews?per_page=2`).
   static List<ReviewEntity> _recentReviews(MasterServiceEntity service) {
     final now = DateTime.now();
     return [
@@ -88,7 +88,6 @@ class ServiceDetailPage extends StatelessWidget {
         body: EmptyView(icon: context.appSvgs.briefcase, title: s.noServices),
       );
     }
-    final reviews = _recentReviews(service);
 
     return Scaffold(
       appBar: AppBar(
@@ -101,172 +100,147 @@ class ServiceDetailPage extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          if (service.photoCount > 0 || StaticMode.enabled)
-            ServiceGallery(
-              count: service.photoCount < 1 ? 1 : service.photoCount,
-              height: 230,
-              initialIndex: service.photoCount > 1 ? 1 : 0,
-              service: service,
-            )
-          else
-            Container(
-              height: 230,
-              color: context.color.primaryLight,
-              alignment: Alignment.center,
-              child: CategoryImage(kind: service.kind, size: 96),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _VisibilityCard(service: service),
-                const SizedBox(height: 16),
-                CategoryTag(kind: service.kind),
-                const SizedBox(height: 8),
-                Text(
-                  service.title,
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 20,
-                    height: 24 / 20,
-                    fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ServicePriceLine(service: service),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _StatTile(
-                      icon: context.appSvgs.eye,
-                      color: c.primary,
-                      value: formatNumber(service.views),
-                      label: s.views,
-                    ),
-                    const SizedBox(width: 8),
-                    _StatTile(
-                      icon: context.appSvgs.clipboardCheck,
-                      color: AppColors.c16A34A,
-                      value: '${service.ordersCount}',
-                      label: s.orders,
-                    ),
-                    const SizedBox(width: 8),
-                    _StatTile(
-                      icon: context.appSvgs.starLine,
-                      color: AppColors.cF59E0B,
-                      value: service.rating == 0 ? '—' : service.rating.toStringAsFixed(1),
-                      label: s.rating,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _BorderedBox(
-                  child: Column(
-                    children: [
-                      _InfoRow(
-                        icon: context.appSvgs.layoutGrid,
-                        label: s.category,
-                        value: service.kind.categoryOf(context.lang),
-                      ),
-                      Divider(color: c.border, height: 1),
-                      _InfoRow(
-                        icon: context.appSvgs.ruler,
-                        label: s.priceUnitLabel,
-                        value: s.priceUnitTitle(service.unit),
-                      ),
-                      Divider(color: c.border, height: 1),
-                      _InfoRow(
-                        icon: context.appSvgs.clock,
-                        label: s.durationTitle,
-                        value: s.durationValue(service.durationMinutes),
-                      ),
-                      if (service.createdAt != null) ...[
-                        Divider(color: c.border, height: 1),
-                        _InfoRow(
-                          icon: context.appSvgs.calendarLine,
-                          label: s.addedDate,
-                          value: s.dateNumeric(service.createdAt!),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (service.description.isNotEmpty) ...[
+      body: AppRefresh(
+        onRefresh: () => RefreshSignal.run(
+          (done) => context.read<MyServicesBloc>().add(MyServicesStarted(silent: true, done: done)),
+        ),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            if (service.photoCount > 0 || StaticMode.enabled)
+              ServiceGallery(
+                count: service.photoCount < 1 ? 1 : service.photoCount,
+                height: 230,
+                initialIndex: service.photoCount > 1 ? 1 : 0,
+                service: service,
+              )
+            else
+              Container(
+                height: 230,
+                color: context.color.primaryLight,
+                alignment: Alignment.center,
+                child: CategoryImage(kind: service.kind, size: 96),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _VisibilityCard(service: service),
                   const SizedBox(height: 16),
-                  _BorderedBox(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.descriptionLabel,
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          service.description,
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 13,
-                            height: 18.9 / 13,
-                            fontWeight: FontWeight.w500,
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ],
+                  CategoryTag(kind: service.kind),
+                  const SizedBox(height: 8),
+                  Text(
+                    service.title,
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 20,
+                      height: 24 / 20,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
                     ),
                   ),
-                ],
-                if (service.ordersCount > 0) ...[
+                  const SizedBox(height: 8),
+                  ServicePriceLine(service: service),
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          s.recentReviews,
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
+                      _StatTile(
+                        icon: context.appSvgs.eye,
+                        color: c.primary,
+                        value: formatNumber(service.views),
+                        label: s.views,
                       ),
-                      GestureDetector(
-                        onTap: () => context.push(AppRoutes.reviews),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(s.all, style: context.appTextTheme.textNavigation.copyWith(fontSize: 13)),
-                            const SizedBox(width: 2),
-                            AppSvgIcon(context.appSvgs.chevronRight, size: 16, color: c.primary),
-                          ],
-                        ),
+                      const SizedBox(width: 8),
+                      _StatTile(
+                        icon: context.appSvgs.clipboardCheck,
+                        color: AppColors.c16A34A,
+                        value: '${service.ordersCount}',
+                        label: s.orders,
+                      ),
+                      const SizedBox(width: 8),
+                      _StatTile(
+                        icon: context.appSvgs.starLine,
+                        color: AppColors.cF59E0B,
+                        value: service.rating == 0 ? '—' : service.rating.toStringAsFixed(1),
+                        label: s.rating,
                       ),
                     ],
                   ),
-                  for (final (i, review) in reviews.indexed) ...[
+                  const SizedBox(height: 16),
+                  _BorderedBox(
+                    child: Column(
+                      children: [
+                        _InfoRow(
+                          icon: context.appSvgs.layoutGrid,
+                          label: s.category,
+                          value: service.kind.categoryOf(context.lang),
+                        ),
+                        Divider(color: c.border, height: 1),
+                        _InfoRow(
+                          icon: context.appSvgs.ruler,
+                          label: s.priceUnitLabel,
+                          value: s.priceUnitTitle(service.unit),
+                        ),
+                        Divider(color: c.border, height: 1),
+                        _InfoRow(
+                          icon: context.appSvgs.clock,
+                          label: s.durationTitle,
+                          value: s.durationValue(service.durationMinutes),
+                        ),
+                        if (service.createdAt != null) ...[
+                          Divider(color: c.border, height: 1),
+                          _InfoRow(
+                            icon: context.appSvgs.calendarLine,
+                            label: s.addedDate,
+                            value: s.dateNumeric(service.createdAt!),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (service.description.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    _ReviewCard(
-                      review: review,
-                      color: i.isEven ? AppColors.c0EA5E9 : AppColors.cFB923C,
+                    _BorderedBox(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.descriptionLabel,
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            service.description,
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 13,
+                              height: 18.9 / 13,
+                              fontWeight: FontWeight.w500,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
+                  _RecentReviews(
+                    key: ValueKey('reviews-${service.id}'),
+                    service: service,
+                    staticReviews: StaticMode.enabled && service.ordersCount > 0 ? _recentReviews(service) : null,
+                  ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: TwoButtonsBar(
         left: AppButton(
@@ -545,6 +519,81 @@ class _ReviewCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// "So'nggi sharhlar" bloki — sharh bo'lmasa ko'rinmaydi.
+class _RecentReviews extends StatefulWidget {
+  final MasterServiceEntity service;
+  final List<ReviewEntity>? staticReviews;
+
+  const _RecentReviews({super.key, required this.service, this.staticReviews});
+
+  @override
+  State<_RecentReviews> createState() => _RecentReviewsState();
+}
+
+class _RecentReviewsState extends State<_RecentReviews> {
+  late final Future<List<ReviewEntity>> _future = _load();
+
+  Future<List<ReviewEntity>> _load() async {
+    final local = widget.staticReviews;
+    if (local != null) return local;
+    if (StaticMode.enabled) return const [];
+    final result = await sl<MyServicesRepository>().getReviews(widget.service.id);
+    return result.fold((_) => const [], (reviews) => reviews);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final c = context.color;
+    return FutureBuilder<List<ReviewEntity>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final reviews = snapshot.data ?? const <ReviewEntity>[];
+        if (reviews.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.recentReviews,
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => context.push(AppRoutes.reviews),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(s.all, style: context.appTextTheme.textNavigation.copyWith(fontSize: 13)),
+                      const SizedBox(width: 2),
+                      AppSvgIcon(context.appSvgs.chevronRight, size: 16, color: c.primary),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            for (final (i, review) in reviews.indexed) ...[
+              const SizedBox(height: 16),
+              _ReviewCard(
+                review: review,
+                color: i.isEven ? AppColors.c0EA5E9 : AppColors.cFB923C,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

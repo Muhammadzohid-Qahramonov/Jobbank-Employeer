@@ -68,35 +68,39 @@ class NotificationsRemoteDataSourceImpl implements NotificationsRemoteDataSource
     ),
   ];
 
-  /// `notification_type` → tur (backend qiymatlari: `new_order`, `tezkor_order`,
-  /// `order_cancelled`, `new_review` va h.k.).
-  static NotificationType _type(String value) {
-    final v = value.toLowerCase();
-    if (v.contains('cancel') || v.contains('reject')) return NotificationType.cancelled;
-    if (v.contains('review') || v.contains('rating') || v.contains('rate')) return NotificationType.rating;
-    if (v.contains('report') || v.contains('earning') || v.contains('stat')) return NotificationType.report;
-    if (v.contains('schedule') || v.contains('remind')) return NotificationType.schedule;
-    if (v.contains('verif') || v.contains('approv')) return NotificationType.verified;
-    if (v.contains('tezkor') || v.contains('quick') || v.contains('urgent')) return NotificationType.quickOrder;
-    return NotificationType.newOrder;
-  }
+  /// `type` → tur: `new_order, quick_order, order_cancelled, order_status,
+  /// new_review, weekly_report, schedule_reminder, profile_verified,
+  /// chat_message, system`.
+  static NotificationType _type(String value) => switch (value) {
+        'quick_order' => NotificationType.quickOrder,
+        'new_order' || 'order_status' || 'chat_message' => NotificationType.newOrder,
+        'order_cancelled' => NotificationType.cancelled,
+        'new_review' => NotificationType.rating,
+        'weekly_report' => NotificationType.report,
+        'schedule_reminder' => NotificationType.schedule,
+        'profile_verified' => NotificationType.verified,
+        _ => NotificationType.newOrder,
+      };
 
   static NotificationEntity _fromJson(Map<String, dynamic> json) {
     final s = AppStrings(AppLocale.current);
-    final type = _type(jsonString(json['notification_type']));
+    final type = _type(jsonString(json['type']));
+    final data = jsonMap(json['data']);
     final order = jsonMap(json['order']);
-    final orderId = jsonIntOrNull(json['order_id'] ?? order['id']);
-    final number = orderId == null ? null : 'JB-$orderId';
-    final address = jsonString(order['address']);
-    final body = [if (number != null) number, if (address.isNotEmpty) address].join(' · ');
+    final orderId = jsonIntOrNull(data['order_id'] ?? json['order_id'] ?? order['id']);
+    final number = jsonStringOrNull(data['order_number']) ?? (orderId == null ? null : 'JB-$orderId');
+    final address = jsonString(data['address'] ?? order['address']);
+    final fallbackBody = [if (number != null) number, if (address.isNotEmpty) address].join(' · ');
     return NotificationEntity(
       id: jsonString(json['id']),
       type: type,
-      title: s.notificationTitle(type),
-      body: body.isEmpty ? jsonString(json['notification_type']) : body,
-      date: (jsonDate(json['sent_at']) ?? jsonDate(json['created_at']))?.toLocal() ?? DateTime.now(),
+      // Sarlavha va matn server tomonidan `Accept-Language` tilida yasaladi.
+      title: jsonStringOrNull(json['title']) ?? s.notificationTitle(type),
+      body: jsonStringOrNull(json['body']) ?? fallbackBody,
+      date: (jsonDate(json['created_at']) ?? jsonDate(json['sent_at']))?.toLocal() ?? DateTime.now(),
       read: jsonBool(json['is_read']) || json['read_at'] != null,
       orderNumber: number,
+      rating: type == NotificationType.rating ? jsonIntOrNull(data['rating']) : null,
     );
   }
 
@@ -108,8 +112,8 @@ class NotificationsRemoteDataSourceImpl implements NotificationsRemoteDataSource
       return List.unmodifiable(_items);
     }
     return dioGuard(() async {
-      final response = await _dio.get(ApiConst.notifications, queryParameters: {'per_page': 50, 'page': 1});
-      return [for (final json in ApiEnvelope.list(response.data, 'notifications')) _fromJson(json)];
+      final response = await _dio.get(ApiConst.notifications, queryParameters: {'per_page': 50, 'page': 1, 'format': 'items'});
+      return [for (final json in ApiEnvelope.list(response.data, 'items')) _fromJson(json)];
     });
   }
 

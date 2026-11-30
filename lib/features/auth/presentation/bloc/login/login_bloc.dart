@@ -24,17 +24,20 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
   }
 
   Future<void> _onCodeSubmitted(LoginCodeSubmitted event, Emitter<LoginState> emit) async {
-    // Yangi foydalanuvchi: kod ro'yxatdan o'tishda (`POST /auth/register`)
-    // tekshiriladi — alohida tekshirish endpointi yo'q.
-    if (event.isNewUser) {
-      emit(state.copyWith(status: RequestStatus.success, phone: event.phone, step: LoginStep.verified, isNewUser: true));
-      return;
-    }
     emit(state.copyWith(status: RequestStatus.loading, phone: event.phone, step: LoginStep.code));
-    final result = await _verifyCode(VerifyCodeParams(phone: event.phone, code: event.code));
+    // Yangi foydalanuvchida kod `verify-code` bilan tekshiriladi va
+    // `register_token` ro'yxatdan o'tish sahifasiga uzatiladi.
+    final result = await _verifyCode(
+      VerifyCodeParams(phone: event.phone, code: event.code, isNewUser: event.isNewUser),
+    );
     result.fold(
       (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
-      (_) => emit(state.copyWith(status: RequestStatus.success, step: LoginStep.verified)),
+      (token) => emit(state.copyWith(
+        status: RequestStatus.success,
+        step: LoginStep.verified,
+        isNewUser: event.isNewUser,
+        registerToken: token,
+      )),
     );
   }
 }

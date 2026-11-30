@@ -1096,4 +1096,29 @@ class AppStrings {
         NotificationType.schedule => _t('Ish jadvali eslatmasi', 'Напоминание о графике', 'Schedule reminder'),
         NotificationType.verified => _t('Profilingiz tasdiqlandi', 'Профиль подтверждён', 'Your profile is verified'),
       };
+
+  // ==================== MOBIL API (6-bosqich) ====================
+  String get deleteAccountCodeHint => _t(
+      "Telefoningizga yuborilgan kodni kiriting. Akkaunt bloklanadi, xizmatlaringiz yashiriladi.",
+      'Введите код из SMS. Аккаунт будет заблокирован, услуги скрыты.',
+      'Enter the code sent to your phone. The account will be blocked and services hidden.');
+
+  String get registerTokenMissing => _t(
+        "Tasdiqlash muddati tugadi. Raqamni qaytadan kiriting va SMS kodni tasdiqlang.",
+        'Срок подтверждения истёк. Введите номер заново и подтвердите SMS-код.',
+        'Verification expired. Enter your number again and confirm the SMS code.',
+      );
+
+  String get photoUpdated => _t('Profil rasmi yangilandi', 'Фото профиля обновлено', 'Profile photo updated');
+  String get photoDeleted => _t("Profil rasmi o'chirildi", 'Фото профиля удалено', 'Profile photo deleted');
+
+  String get noActiveSubscription => _t(
+        "Faol obunangiz yo'q — yangi va tezkor buyurtmalar kelmaydi. Obunani faollashtiring.",
+        'Нет активной подписки — новые и срочные заказы не поступают. Активируйте подписку.',
+        'No active subscription — new and urgent orders will not arrive. Please activate a subscription.',
+      );
+  String subscriptionEndsIn(int days) => days <= 0
+      ? _t('Obunangiz bugun tugaydi', 'Подписка заканчивается сегодня', 'Your subscription ends today')
+      : _t('Obuna tugashiga $days kun qoldi', 'До окончания подписки осталось $days дн.',
+          'Your subscription ends in $days days');
 }

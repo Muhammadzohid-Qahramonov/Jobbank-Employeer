@@ -4,17 +4,22 @@ abstract interface class HomeRemoteDataSource {
   Future<DashboardEntity> getDashboard();
 
   Future<bool> setOnline(bool online);
+
+  /// Usta joylashuvini yuboradi (tezkor arizalarda masofa uchun).
+  Future<void> reportLocation();
 }
 
 /// Bosh sahifa (E2.1 / E2.2):
-/// * ko'rsatkichlar — `GET /provider/profile` (`profile.in_line`, `profile.rating`,
-///   `statistics.processed_amount`, `statistics.completed_orders`);
-/// * onlayn/oflayn — `POST /provider/line/toggle {in_line}`.
+/// * ko'rsatkichlar — `GET /provider/dashboard` (`today_earnings`,
+///   `today_completed`, `rating`, `in_line`);
+/// * onlayn/oflayn — `POST /provider/line/toggle {in_line}`;
+/// * joylashuv — `POST /provider/location {lat, lng}`.
 @LazySingleton(as: HomeRemoteDataSource)
 class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
   final Dio _dio;
+  final GeolocatorService _geo;
 
-  HomeRemoteDataSourceImpl(this._dio);
+  HomeRemoteDataSourceImpl(this._dio, this._geo);
 
   /// Statik rejimda onlayn holat sessiya davomida saqlanadi.
   bool _online = true;
@@ -26,15 +31,24 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
       return DashboardEntity(online: _online, todayEarnings: 420000, todayJobs: 3, rating: 4.9);
     }
     return dioGuard(() async {
-      final response = await _dio.get(ApiConst.profile);
+      final response = await _dio.get(ApiConst.dashboard);
       final data = ApiEnvelope.dataMap(response.data);
-      final profile = jsonMap(data['profile']);
-      final stats = jsonMap(data['statistics']);
+      final sub = jsonMap(data['subscription']);
+      final active = sub.isNotEmpty && (sub['active'] == null || jsonBool(sub['active']));
       return DashboardEntity(
-        online: jsonBool(profile['in_line']),
-        todayEarnings: jsonDouble(stats['processed_amount']).round(),
-        todayJobs: jsonInt(stats['completed_orders'] ?? stats['completed_count']),
-        rating: jsonDouble(profile['rating'] ?? stats['average_rating']),
+        online: jsonBool(data['in_line']),
+        todayEarnings: jsonDouble(data['today_earnings']).round(),
+        todayJobs: jsonInt(data['today_completed']),
+        rating: jsonDouble(data['rating']),
+        // `subscription {active, plan_title, expires_at, days_left}` yoki `null`.
+        subscriptionKnown: data.containsKey('subscription'),
+        subscription: active
+            ? SubscriptionInfo(
+                planTitle: jsonString(sub['plan_title']),
+                expiresAt: jsonDate(sub['expires_at'])?.toLocal(),
+                daysLeft: jsonInt(sub['days_left']),
+              )
+            : null,
       );
     });
   }
@@ -48,6 +62,20 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
     return dioGuard(() async {
       final response = await _dio.post(ApiConst.lineToggle, data: {'in_line': online});
       return jsonBool(ApiEnvelope.dataMap(response.data)['in_line'], online);
+    });
+  }
+
+  @override
+  Future<void> reportLocation() async {
+    if (StaticMode.enabled) return;
+    final position = await _geo.tryGetPosition();
+    if (position == null) return;
+    await dioGuard(() async {
+      final response = await _dio.post(
+        ApiConst.location,
+        data: {'lat': position.latitude, 'lng': position.longitude},
+      );
+      ApiEnvelope.ensure(response.data);
     });
   }
 }

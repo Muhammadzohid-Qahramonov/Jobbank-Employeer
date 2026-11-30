@@ -8,6 +8,6 @@ class EarningsRepositoryImpl implements EarningsRepository {
   EarningsRepositoryImpl(this._remote);
 
   @override
-  Future<Either<Failure, EarningsEntity>> getEarnings(EarningsPeriod period) =>
-      safeCall(() => _remote.getEarnings(period));
+  Future<Either<Failure, EarningsEntity>> getEarnings(EarningsQuery query) =>
+      safeCall(() => _remote.getEarnings(query));
 }

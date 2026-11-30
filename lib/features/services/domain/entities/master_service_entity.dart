@@ -3,6 +3,17 @@ import '../../../../src.dart';
 /// Narx birligi (dizayn E4.2 "Narx birligi": Dona · m² · Soat).
 enum PriceUnit { piece, squareMeter, hour }
 
+/// Serverdagi xizmat rasmi (`images[] {id, url}`; asosiy rasm `id = 0`).
+class ServiceImageEntity extends Equatable {
+  final int id;
+  final String url;
+
+  const ServiceImageEntity(this.id, this.url);
+
+  @override
+  List<Object?> get props => [id, url];
+}
+
 /// Ustaning xizmati (dizayn E4.1, E4.6).
 class MasterServiceEntity extends Equatable {
   final String id;
@@ -18,14 +29,17 @@ class MasterServiceEntity extends Equatable {
   /// Mijozlarga ko'rinadimi.
   final bool active;
 
-  /// Namuna rasmlari soni (statik rejimda — namunaviy rasmlar ko'rsatiladi).
+  /// Namuna rasmlari soni (faqat statik rejimda — namunaviy rasmlar).
   final int photos;
 
-  /// Serverdagi rasm (`image`, to'liq URL).
-  final String? imageUrl;
+  /// Serverdagi rasmlar (6 tagacha).
+  final List<ServiceImageEntity> images;
 
-  /// Yangi tanlangan rasm fayli (saqlashda multipart `image` bo'lib ketadi).
-  final String? localImagePath;
+  /// Yangi tanlangan rasm fayllari — saqlashda yuklanadi.
+  final List<String> localImages;
+
+  /// O'chirilishi kerak bo'lgan server rasmlari.
+  final List<int> removedImageIds;
 
   /// Kafolat muddati, oy (`null` — kafolatsiz).
   final int? warrantyMonths;
@@ -37,6 +51,7 @@ class MasterServiceEntity extends Equatable {
   final int views;
   final int ordersCount;
   final double rating;
+  final int reviewsCount;
 
   const MasterServiceEntity({
     required this.id,
@@ -48,14 +63,19 @@ class MasterServiceEntity extends Equatable {
     this.description = '',
     this.active = true,
     this.photos = 0,
-    this.imageUrl,
-    this.localImagePath,
+    this.images = const [],
+    this.localImages = const [],
+    this.removedImageIds = const [],
     this.warrantyMonths,
     this.createdAt,
     this.views = 0,
     this.ordersCount = 0,
     this.rating = 0,
+    this.reviewsCount = 0,
   });
+
+  /// Ko'rsatiladigan rasmlar soni.
+  int get photoCount => images.length + localImages.length > 0 ? images.length + localImages.length : photos;
 
   MasterServiceEntity copyWith({
     String? title,
@@ -67,7 +87,9 @@ class MasterServiceEntity extends Equatable {
     String? description,
     bool? active,
     int? photos,
-    String? imageUrl,
+    List<ServiceImageEntity>? images,
+    List<String>? localImages,
+    List<int>? removedImageIds,
   }) {
     return MasterServiceEntity(
       id: id,
@@ -79,19 +101,17 @@ class MasterServiceEntity extends Equatable {
       description: description ?? this.description,
       active: active ?? this.active,
       photos: photos ?? this.photos,
-      imageUrl: imageUrl ?? this.imageUrl,
-      localImagePath: localImagePath,
+      images: images ?? this.images,
+      localImages: localImages ?? this.localImages,
+      removedImageIds: removedImageIds ?? this.removedImageIds,
       warrantyMonths: warrantyMonths,
       createdAt: createdAt,
       views: views,
       ordersCount: ordersCount,
       rating: rating,
+      reviewsCount: reviewsCount,
     );
   }
-
-  /// Ko'rsatiladigan rasmlar soni (server rasmi yoki tanlangan fayl — 1 ta).
-  int get photoCount =>
-      (imageUrl?.isNotEmpty ?? false) || (localImagePath?.isNotEmpty ?? false) ? (photos < 1 ? 1 : photos) : photos;
 
   @override
   List<Object?> get props => [
@@ -104,12 +124,14 @@ class MasterServiceEntity extends Equatable {
         description,
         active,
         photos,
-        imageUrl,
-        localImagePath,
+        images,
+        localImages,
+        removedImageIds,
         warrantyMonths,
         createdAt,
         views,
         ordersCount,
         rating,
+        reviewsCount,
       ];
 }

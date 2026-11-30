@@ -20,13 +20,19 @@ class MyServicesBloc extends Bloc<MyServicesEvent, MyServicesState> {
   }
 
   Future<void> _onStarted(MyServicesStarted event, Emitter<MyServicesState> emit) async {
-    emit(state.copyWith(status: RequestStatus.loading));
+    if (!event.silent) emit(state.copyWith(status: RequestStatus.loading));
     final result = await _get(const NoParams());
     result.fold(
-      (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
+      (failure) {
+        // Fon yangilanishida xato bo'lsa — eski ma'lumot ko'rinib turadi.
+        if (event.silent && state.status == RequestStatus.success) return;
+        emit(state.copyWith(status: RequestStatus.failure, error: failure.message));
+      },
       (services) => emit(state.copyWith(status: RequestStatus.success, services: services)),
     );
+    event.done?.complete();
   }
+
 
   Future<void> _onSaved(MyServiceSaved event, Emitter<MyServicesState> emit) async {
     emit(state.copyWith(saveStatus: RequestStatus.loading));

@@ -73,6 +73,7 @@ abstract class AppSvgs {
   static const String profile = '$_path/profile.svg';
   static const String profileBold = '$_path/profile_bold.svg';
   static const String refresh = '$_path/refresh.svg';
+  static const String briefcaseBusiness = '$_path/briefcase_business.svg';
   static const String arrowRightLine = '$_path/arrow_right_line.svg';
   static const String barChart = '$_path/bar_chart.svg';
   static const String checkCheck = '$_path/check_check.svg';

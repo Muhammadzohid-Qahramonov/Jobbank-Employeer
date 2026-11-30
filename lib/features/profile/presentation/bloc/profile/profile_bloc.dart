@@ -12,15 +12,20 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   ProfileBloc(this._getProfile, this._updateProfile) : super(const ProfileState()) {
     on<ProfileStarted>(_onStarted);
     on<ProfileUpdated>(_onUpdated);
+    on<ProfileChanged>((event, emit) => emit(state.copyWith(status: RequestStatus.success, profile: event.profile)));
   }
 
   Future<void> _onStarted(ProfileStarted event, Emitter<ProfileState> emit) async {
-    emit(state.copyWith(status: RequestStatus.loading));
+    if (!event.silent) emit(state.copyWith(status: RequestStatus.loading));
     final result = await _getProfile(const NoParams());
     result.fold(
-      (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
+      (failure) {
+        if (event.silent && state.status == RequestStatus.success) return;
+        emit(state.copyWith(status: RequestStatus.failure, error: failure.message));
+      },
       (profile) => emit(state.copyWith(status: RequestStatus.success, profile: profile)),
     );
+    event.done?.complete();
   }
 
   Future<void> _onUpdated(ProfileUpdated event, Emitter<ProfileState> emit) async {

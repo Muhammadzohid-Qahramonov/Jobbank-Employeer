@@ -66,13 +66,14 @@ class HomePage extends StatelessWidget {
           else
           SafeArea(
             bottom: false,
-            child: RefreshIndicator(
-              onRefresh: () async {
-                context.read<HomeBloc>().add(const HomeStarted());
-                final bloc = context.read<OrdersBloc>()..add(const OrdersRefreshed());
-                await bloc.stream.firstWhere((st) => st.status != RequestStatus.loading);
-              },
+            child: AppRefresh(
+              onRefresh: () => RefreshSignal.all([
+                (done) => context.read<HomeBloc>().add(HomeStarted(silent: true, done: done)),
+                (done) => context.read<OrdersBloc>().add(OrdersRefreshed(silent: true, done: done)),
+                (done) => context.read<ProfileBloc>().add(ProfileStarted(silent: true, done: done)),
+              ]),
               child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + bottomInset),
                 children: [
                   HomeHeader(profile: profile),
@@ -83,6 +84,24 @@ class HomePage extends StatelessWidget {
                     onChanged: toggle,
                   ),
                   gap,
+                  // Obuna yo'q yoki tugayapti (`dashboard.subscription`).
+                  if (home.dashboard.subscriptionKnown &&
+                      (home.dashboard.subscription == null || home.dashboard.subscription!.daysLeft <= 3)) ...[
+                    InfoBanner(
+                      icon: context.appSvgs.dangerBold,
+                      iconColor: context.color.warning,
+                      background: context.color.warning.withValues(alpha: 0.12),
+                      text: home.dashboard.subscription == null
+                          ? s.noActiveSubscription
+                          : s.subscriptionEndsIn(home.dashboard.subscription!.daysLeft),
+                      style: context.appTextTheme.bodyMedium.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: context.color.textPrimary,
+                      ),
+                    ),
+                    gap,
+                  ],
                   if (!online) ...[
                     TodayScheduleCard(
                       schedule: settings.todayRange,

@@ -27,3 +27,10 @@ class EarningsRangeSelected extends EarningsEvent {
   @override
   List<Object?> get props => [from, to];
 }
+
+/// Pull-to-refresh: joriy davr (yoki tanlangan oraliq) qayta yuklanadi.
+class EarningsRefreshed extends EarningsEvent {
+  final RefreshSignal? done;
+
+  const EarningsRefreshed({this.done});
+}

@@ -50,7 +50,7 @@ class ProfilePage extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: isDark
-                      ? [AppColors.c1E3A8A.withValues(alpha: 0.7), c.background.withValues(alpha: 0)]
+                      ? [AppColors.c1E3A8A.withValues(alpha: 0.75), c.background.withValues(alpha: 0)]
                       : [const Color(0xFFC7DBFB), AppColors.cEEF3FA.withValues(alpha: 0)],
                 ),
               ),
@@ -58,134 +58,144 @@ class ProfilePage extends StatelessWidget {
           ),
           SafeArea(
             bottom: false,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, 24 + bottomInset),
-              children: [
-                _ProfileHeader(profile: profile),
-                gap,
-                _QuickCards(profile: profile),
-                gap,
-                const _MyServicesSection(),
-                gap,
-                ProfileMenuGroup(
-                  children: [
-                    ProfileMenuTile(
-                      icon: svgs.userRoundPen,
-                      title: s.personalInfo,
-                      onTap: () => context.push(AppRoutes.editProfile),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.scanFace,
-                      title: s.myIdTitle,
-                      value: profile.verified ? s.verified : s.onReview,
-                      valueColor: profile.verified ? AppColors.c16A34A : c.warning,
-                      onTap: () => AppToast.success(context, s.verifiedByMyIdLocked),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.calendarClock,
-                      title: s.workSchedule,
-                      onTap: () => context.push(AppRoutes.schedule),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.mapPin,
-                      title: s.workArea,
-                      subtitle: Regions.bySlug(work.regionSlug).nameOf(context.lang),
-                      onTap: () => context.push(AppRoutes.workArea),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.wallet,
-                      title: s.earningsAndReport,
-                      onTap: () => context.go(AppRoutes.earnings),
-                    ),
-                  ],
-                ),
-                gap,
-                ProfileMenuGroup(
-                  children: [
-                    ProfileMenuTile(
-                      icon: svgs.bell,
-                      title: s.notifications,
-                      onTap: () => context.push(AppRoutes.notifications),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.sunLine,
-                      title: s.appearance,
-                      value: ThemeSheet.labelOf(context, themeMode),
-                      onTap: () => ThemeSheet.show(context),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.languages,
-                      title: s.appLanguage,
-                      value: LanguageSheet.fullLabelOf(language),
-                      onTap: () => LanguageSheet.show(context),
-                    ),
-                  ],
-                ),
-                gap,
-                ProfileMenuGroup(
-                  children: [
-                    ProfileMenuTile(
-                      icon: svgs.usersLine,
-                      title: s.aboutUs,
-                      onTap: () => context.push(AppRoutes.about),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.fileText,
-                      title: s.termsOfUse,
-                      onTap: () => context.push(AppRoutes.terms),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.shieldCheck,
-                      title: s.privacyPolicy,
-                      onTap: () => context.push(AppRoutes.privacy),
-                    ),
-                    ProfileMenuTile(
-                      icon: svgs.headsetLine,
-                      title: s.support,
-                      onTap: () => SupportSheet.show(context),
-                    ),
-                  ],
-                ),
-                gap,
-                Material(
-                  color: isDark ? c.danger.withValues(alpha: 0.14) : const Color(0xFFFDECEC),
-                  borderRadius: BorderRadius.circular(20),
-                  child: InkWell(
+            child: AppRefresh(
+              onRefresh: () => RefreshSignal.all([
+                (done) => context.read<ProfileBloc>().add(ProfileStarted(silent: true, done: done)),
+                (done) => context.read<WorkSettingsBloc>().add(WorkSettingsStarted(silent: true, done: done)),
+              ]),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(16, 14, 16, 24 + bottomInset),
+                children: [
+                  _ProfileHeader(profile: profile),
+                  gap,
+                  _QuickCards(profile: profile),
+                  gap,
+                  ProfileMenuGroup(
+                    children: [
+                      ProfileMenuTile(
+                        icon: svgs.userRoundPen,
+                        title: s.personalInfo,
+                        onTap: () => context.push(AppRoutes.editProfile),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.scanFace,
+                        title: s.myIdTitle,
+                        value: profile.verified ? s.verified : s.onReview,
+                        valueColor: profile.verified ? AppColors.c16A34A : c.warning,
+                        onTap: () => AppToast.success(context, s.verifiedByMyIdLocked),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.briefcaseBusiness,
+                        title: s.myServices,
+                        onTap: () => context.push(AppRoutes.myServices),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.calendarClock,
+                        title: s.workSchedule,
+                        onTap: () => context.push(AppRoutes.schedule),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.mapPin,
+                        title: s.workArea,
+                        subtitle: Regions.bySlug(work.regionSlug).nameOf(context.lang),
+                        onTap: () => context.push(AppRoutes.workArea),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.wallet,
+                        title: s.earningsAndReport,
+                        onTap: () => context.go(AppRoutes.earnings),
+                      ),
+                    ],
+                  ),
+                  gap,
+                  ProfileMenuGroup(
+                    children: [
+                      ProfileMenuTile(
+                        icon: svgs.bell,
+                        title: s.notifications,
+                        onTap: () => context.push(AppRoutes.notifications),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.sunLine,
+                        title: s.appearance,
+                        value: ThemeSheet.labelOf(context, themeMode),
+                        onTap: () => ThemeSheet.show(context),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.languages,
+                        title: s.appLanguage,
+                        value: LanguageSheet.fullLabelOf(language),
+                        onTap: () => LanguageSheet.show(context),
+                      ),
+                    ],
+                  ),
+                  gap,
+                  ProfileMenuGroup(
+                    children: [
+                      ProfileMenuTile(
+                        icon: svgs.usersLine,
+                        title: s.aboutUs,
+                        onTap: () => context.push(AppRoutes.about),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.fileText,
+                        title: s.termsOfUse,
+                        onTap: () => context.push(AppRoutes.terms),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.shieldCheck,
+                        title: s.privacyPolicy,
+                        onTap: () => context.push(AppRoutes.privacy),
+                      ),
+                      ProfileMenuTile(
+                        icon: svgs.headsetLine,
+                        title: s.support,
+                        onTap: () => SupportSheet.show(context),
+                      ),
+                    ],
+                  ),
+                  gap,
+                  Material(
+                    color: isDark ? c.danger.withValues(alpha: 0.12) : const Color(0xFFFDECEC),
                     borderRadius: BorderRadius.circular(20),
-                    onTap: () => _logout(context),
-                    child: SizedBox(
-                      height: 52,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AppSvgIcon(svgs.logOut, size: 20, color: c.danger),
-                          const SizedBox(width: 8),
-                          Text(
-                            s.logout,
-                            style: TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: c.danger,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => _logout(context),
+                      child: SizedBox(
+                        height: 52,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AppSvgIcon(svgs.logOut, size: 20, color: c.danger),
+                            const SizedBox(width: 8),
+                            Text(
+                              s.logout,
+                              style: TextStyle(
+                                fontFamily: AppTextStyles.fontFamily,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: c.danger,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                gap,
-                Text(
-                  s.appVersionFull(AppConstants.appVersion, AppConstants.appBuild),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: c.hint,
+                  gap,
+                  Text(
+                    s.appVersionFull(AppConstants.appVersion, AppConstants.appBuild),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: c.hint,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -222,7 +232,7 @@ class _ProfileHeader extends StatelessWidget {
                 ),
               ],
             ),
-            child: GradientAvatar(name: profile.fullName, size: 58),
+            child: GradientAvatar(name: profile.fullName, size: 58, imageUrl: profile.avatarUrl),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -458,251 +468,6 @@ class _GradientCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Mening xizmatlarim [5] ...... Barchasi ›" va gorizontal kartalar.
-class _MyServicesSection extends StatelessWidget {
-  const _MyServicesSection();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    final c = context.color;
-    final services = context.select<MyServicesBloc, List<MasterServiceEntity>>((b) => b.state.services);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text(
-              s.myServices,
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 16,
-                height: 19.5 / 16,
-                fontWeight: FontWeight.w700,
-                color: c.textPrimary,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: c.primaryLight, borderRadius: BorderRadius.circular(999)),
-              child: Text(
-                '${services.length}',
-                style: TextStyle(
-                  fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: c.primary,
-                ),
-              ),
-            ),
-            const Spacer(),
-            GestureDetector(
-              onTap: () => context.push(AppRoutes.myServices),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(s.all, style: context.appTextTheme.textNavigation.copyWith(fontSize: 13)),
-                  const SizedBox(width: 2),
-                  AppSvgIcon(context.appSvgs.chevronRight, size: 16, color: c.primary),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 173,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            children: [
-              for (final service in services) ...[
-                _ServiceMiniCard(service: service),
-                const SizedBox(width: 10),
-              ],
-              const _AddServiceCard(),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ServiceMiniCard extends StatelessWidget {
-  final MasterServiceEntity service;
-
-  const _ServiceMiniCard({required this.service});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    final c = context.color;
-    final active = service.active;
-    return GestureDetector(
-      onTap: () => context.push(AppRoutes.serviceDetailPath(service.id)),
-      child: Container(
-        width: 150,
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: c.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 96,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Opacity(
-                    opacity: active ? 1 : 0.55,
-                    child: service.photoCount > 0
-                        ? ServicePhotos.image(context, service, 0)
-                        : ColoredBox(
-                            color: c.primaryLight,
-                            child: Center(child: CategoryImage(kind: service.kind, size: 56)),
-                          ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: active ? AppColors.c16A34A : AppColors.c64748B,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 5,
-                            height: 5,
-                            decoration: const BoxDecoration(color: AppColors.cFFFFFF, shape: BoxShape.circle),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            active ? s.activeShort : s.hiddenShort,
-                            style: const TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 10,
-                              height: 12 / 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.cFFFFFF,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    service.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 13,
-                      height: 18 / 13,
-                      fontWeight: FontWeight.w600,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.money(service.price),
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 13,
-                      height: 16 / 13,
-                      fontWeight: FontWeight.w700,
-                      color: c.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      AppSvgIcon(context.appSvgs.starBold, size: 12, color: AppColors.cF59E0B),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          s.serviceRatingOrders(service.rating, service.ordersCount),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddServiceCard extends StatelessWidget {
-  const _AddServiceCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.color;
-    return GestureDetector(
-      onTap: () => context.push(AppRoutes.serviceForm),
-      child: CustomPaint(
-        painter: DashedBorderPainter(color: c.primary, radius: 18, strokeWidth: 1.5),
-        child: Container(
-          width: 110,
-          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(18)),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.primaryLight, shape: BoxShape.circle),
-                child: AppSvgIcon(context.appSvgs.plusLine, size: 20, color: c.primary),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                context.s.addServiceTwoLine,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 12,
-                  height: 14.6 / 12,
-                  fontWeight: FontWeight.w600,
-                  color: c.primary,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

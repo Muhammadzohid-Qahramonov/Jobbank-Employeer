@@ -3,5 +3,5 @@ import '../../../../src.dart';
 
 abstract interface class EarningsRepository {
   /// Davr bo'yicha daromad hisoboti.
-  Future<Either<Failure, EarningsEntity>> getEarnings(EarningsPeriod period);
+  Future<Either<Failure, EarningsEntity>> getEarnings(EarningsQuery query);
 }

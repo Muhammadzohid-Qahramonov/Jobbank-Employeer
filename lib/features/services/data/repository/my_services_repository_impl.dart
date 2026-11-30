@@ -24,4 +24,8 @@ class MyServicesRepositoryImpl implements MyServicesRepository {
         await _remote.delete(id);
         return unit;
       });
+
+  @override
+  Future<Either<Failure, List<ReviewEntity>>> getReviews(String id, {int limit = 2}) =>
+      safeCall(() => _remote.getReviews(id, limit: limit));
 }

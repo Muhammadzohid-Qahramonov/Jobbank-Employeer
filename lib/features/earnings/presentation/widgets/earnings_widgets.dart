@@ -20,6 +20,8 @@ class EarningsPeriodTabs extends StatelessWidget {
 
 /// Ustun yozuvi: hafta kuni / hafta raqami / oy.
 String earningsBarLabel(AppStrings s, EarningsPeriod period, EarningsBar bar) {
+  final caption = bar.caption;
+  if (caption != null) return caption;
   final n = int.tryParse(bar.label) ?? 0;
   return switch (period) {
     EarningsPeriod.week => s.weekdayShort(n),

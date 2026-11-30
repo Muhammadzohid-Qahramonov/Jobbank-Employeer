@@ -28,7 +28,7 @@ class HomeHeader extends StatelessWidget {
             shape: BoxShape.circle,
             color: isDark ? AppColors.cFFFFFF.withValues(alpha: 0.2) : AppColors.cFFFFFF,
           ),
-          child: GradientAvatar(name: profile.fullName, size: 43),
+          child: GradientAvatar(name: profile.fullName, size: 43, imageUrl: profile.avatarUrl),
         ),
         const SizedBox(width: 12),
         Expanded(

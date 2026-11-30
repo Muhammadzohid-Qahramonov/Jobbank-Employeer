@@ -46,10 +46,15 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
       setState(() => _stage = _SplashStage.offline);
       return;
     }
-    // API: final latest = await sl<AppConfigRepository>().latestVersion();
-    // STATIK: majburiy yangilanish yo'q.
-    if (AppConstants.forceUpdate) {
-      await ForceUpdateSheet.show(context, version: AppConstants.latestVersion, storeUrl: AppConstants.storeUrl);
+    // `GET /public/app-config` → `provider_app.{android|ios}.min_version`.
+    final config = await sl<AppConfigService>().load();
+    if (!mounted) return;
+    if (AppConstants.forceUpdate || config.forceUpdate) {
+      await ForceUpdateSheet.show(
+        context,
+        version: config.forceUpdate ? config.latestVersion : AppConstants.latestVersion,
+        storeUrl: config.storeUrl ?? AppConstants.storeUrl,
+      );
       return;
     }
     final seen = sl<SharedPreferencesService>().getBool(key: AppConstants.onboardingSeenKey) ?? false;

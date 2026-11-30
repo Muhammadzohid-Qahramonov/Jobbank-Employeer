@@ -12,10 +12,8 @@ class AuthRepositoryImpl implements AuthRepository {
       safeCall(() => _remote.sendCode(phone, register: register));
 
   @override
-  Future<Either<Failure, Unit>> verifyCode(String phone, String code) => safeCall(() async {
-        await _remote.verifyCode(phone, code);
-        return unit;
-      });
+  Future<Either<Failure, String>> verifyCode(String phone, String code, {bool isNewUser = false}) =>
+      safeCall(() => _remote.verifyCode(phone, code, isNewUser: isNewUser));
 
   @override
   Future<Either<Failure, Unit>> submitRegistration(RegistrationEntity registration) =>
@@ -38,4 +36,16 @@ class AuthRepositoryImpl implements AuthRepository {
       return false;
     }
   }
+
+  @override
+  Future<Either<Failure, Unit>> sendDeleteAccountCode() => safeCall(() async {
+        await _remote.sendDeleteAccountCode();
+        return unit;
+      });
+
+  @override
+  Future<Either<Failure, Unit>> deleteAccount(String code) => safeCall(() async {
+        await _remote.deleteAccount(code);
+        return unit;
+      });
 }

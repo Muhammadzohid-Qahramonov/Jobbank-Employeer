@@ -12,7 +12,8 @@ class OtpArgs {
   const OtpArgs({required this.phone, this.isNewUser = false});
 }
 
-/// Ro'yxatdan o'tish sahifasi argumentlari (tasdiqlangan raqam va SMS kod).
+/// Ro'yxatdan o'tish sahifasi argumentlari: tasdiqlangan raqam va
+/// `register_token` (`POST /auth/verify-code` javobi).
 class RegisterArgs {
   final String phone;
   final String code;
@@ -98,7 +99,10 @@ class _OtpViewState extends State<_OtpView> {
           AppToast.error(context, state.error ?? s.errorGeneric);
         } else if (state.step == LoginStep.verified) {
           if (state.isNewUser) {
-            context.pushReplacement(AppRoutes.register, extra: RegisterArgs(phone: widget.phone, code: _code));
+            context.pushReplacement(
+              AppRoutes.register,
+              extra: RegisterArgs(phone: widget.phone, code: state.registerToken),
+            );
           } else {
             context.go(AppRoutes.home);
           }

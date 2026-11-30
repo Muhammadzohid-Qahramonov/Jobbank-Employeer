@@ -449,7 +449,11 @@ class _ProfessionStep extends StatelessWidget {
         ExperienceChips(
           value: draft.experience,
           years: draft.experienceYears,
+          // `experienceYears` ni null qilish uchun to'liq qayta yaratiladi —
+          // kirish raqami va `register_token` saqlanib qolishi shart.
           onChanged: (level, years) => onChanged(RegistrationEntity(
+            loginPhone: draft.loginPhone,
+            smsCode: draft.smsCode,
             person: draft.person,
             specialties: draft.specialties,
             experience: level,

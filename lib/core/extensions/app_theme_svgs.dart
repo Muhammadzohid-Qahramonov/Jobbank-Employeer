@@ -70,6 +70,7 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
   final String profile;
   final String profileBold;
   final String refresh;
+  final String briefcaseBusiness;
   final String arrowRightLine;
   final String barChart;
   final String checkCheck;
@@ -206,6 +207,7 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
     required this.profile,
     required this.profileBold,
     required this.refresh,
+    required this.briefcaseBusiness,
     required this.arrowRightLine,
     required this.barChart,
     required this.checkCheck,
@@ -343,6 +345,7 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
         profile: AppSvgs.profile,
         profileBold: AppSvgs.profileBold,
         refresh: AppSvgs.refresh,
+        briefcaseBusiness: AppSvgs.briefcaseBusiness,
         arrowRightLine: AppSvgs.arrowRightLine,
         barChart: AppSvgs.barChart,
         checkCheck: AppSvgs.checkCheck,
@@ -482,6 +485,7 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
         profile: AppSvgs.profile,
         profileBold: AppSvgs.profileBold,
         refresh: AppSvgs.refresh,
+        briefcaseBusiness: AppSvgs.briefcaseBusiness,
         arrowRightLine: AppSvgs.arrowRightLine,
         barChart: AppSvgs.barChart,
         checkCheck: AppSvgs.checkCheck,
@@ -620,6 +624,7 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
     String? profile,
     String? profileBold,
     String? refresh,
+    String? briefcaseBusiness,
     String? arrowRightLine,
     String? barChart,
     String? checkCheck,
@@ -756,6 +761,7 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
       profile: profile ?? this.profile,
       profileBold: profileBold ?? this.profileBold,
       refresh: refresh ?? this.refresh,
+      briefcaseBusiness: briefcaseBusiness ?? this.briefcaseBusiness,
       arrowRightLine: arrowRightLine ?? this.arrowRightLine,
       barChart: barChart ?? this.barChart,
       checkCheck: checkCheck ?? this.checkCheck,

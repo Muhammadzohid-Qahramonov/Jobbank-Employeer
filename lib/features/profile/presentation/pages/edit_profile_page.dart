@@ -9,18 +9,43 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  late final MasterProfileEntity _initial = context.read<ProfileBloc>().state.profile;
-  late final _about = TextEditingController(text: _initial.about);
-  late List<ServiceKind> _specialties = _initial.specialties;
-  late ExperienceLevel _experience = _initial.experience;
-  late int _experienceYears = _initial.experienceYears;
+  final _fullName = TextEditingController();
+  final _about = TextEditingController();
+  List<ServiceKind> _specialties = const [];
+  ExperienceLevel _experience = ExperienceLevel.oneToThree;
+  int _experienceYears = 0;
+
+  /// Maydonlar profil bilan to'ldirilganmi (profil hali yuklanmagan bo'lishi mumkin).
+  bool _seeded = false;
+
+  /// Avatar yuklanmoqda / o'chirilmoqda.
+  bool _avatarBusy = false;
 
   /// Tajriba o'zgartirildi — "Yangilandi — «Saqlash» bilan tasdiqlang" (E8.2d).
   bool _experienceChanged = false;
   final _formKey = GlobalKey<FormState>();
 
   @override
+  void initState() {
+    super.initState();
+    final bloc = context.read<ProfileBloc>();
+    if (bloc.state.profile.fullName.isNotEmpty) _seed(bloc.state.profile);
+    // Eng so'nggi ma'lumot uchun profil qayta o'qiladi (`GET /provider/profile`).
+    bloc.add(const ProfileStarted(silent: true));
+  }
+
+  void _seed(MasterProfileEntity profile) {
+    _fullName.text = profile.fullName;
+    _about.text = profile.about;
+    _specialties = profile.specialties;
+    _experience = profile.experience;
+    _experienceYears = profile.experienceYears;
+    _seeded = true;
+  }
+
+  @override
   void dispose() {
+    _fullName.dispose();
     _about.dispose();
     super.dispose();
   }
@@ -32,8 +57,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
       AppToast.warning(context, s.chooseSpecialty);
       return;
     }
+    final current = context.read<ProfileBloc>().state.profile;
     final bloc = context.read<ProfileBloc>()
-      ..add(ProfileUpdated(_initial.copyWith(
+      ..add(ProfileUpdated(current.copyWith(
+        // MyID bilan tasdiqlangan F.I.Sh o'zgarmaydi.
+        fullName: current.verified ? current.fullName : _fullName.text.trim(),
         specialties: _specialties,
         experience: _experience,
         experienceYears: _experienceYears,
@@ -47,6 +75,43 @@ class _EditProfilePageState extends State<EditProfilePage> {
     } else {
       AppToast.error(context, state.error ?? s.errorGeneric);
     }
+  }
+
+  /// Profil rasmi (dizayn E10.9): suratga olish, galereya yoki o'chirish.
+  Future<void> _changeAvatar() async {
+    if (_avatarBusy) return;
+    final s = context.s;
+    final bloc = context.read<ProfileBloc>();
+    final choice = await ImageSourceSheet.show(
+      context,
+      title: s.profilePhoto,
+      showDelete: bloc.state.profile.hasAvatar,
+      hints: false,
+    );
+    if (choice == null || !mounted) return;
+    final repository = sl<ProfileRepository>();
+    String? path;
+    if (choice != ImageSourceChoice.delete) {
+      // Server 5 MB gacha qabul qiladi va o'zi 1024 px ga kichraytiradi.
+      final file = await sl<ImagePickerService>().pickImage(
+        camera: choice == ImageSourceChoice.camera,
+        quality: 85,
+        maxWidth: 1024,
+      );
+      if (file == null || !mounted) return;
+      path = file.path;
+    }
+    setState(() => _avatarBusy = true);
+    final result = path == null ? await repository.deleteAvatar() : await repository.uploadAvatar(path);
+    if (!mounted) return;
+    setState(() => _avatarBusy = false);
+    result.fold(
+      (failure) => AppToast.error(context, failure.message),
+      (profile) {
+        bloc.add(ProfileChanged(profile));
+        AppToast.success(context, choice == ImageSourceChoice.delete ? s.photoDeleted : s.photoUpdated);
+      },
+    );
   }
 
   /// "Tajribani yangilang" (dizayn E8.2b / E8.2c).
@@ -75,8 +140,28 @@ class _EditProfilePageState extends State<EditProfilePage> {
       confirmLabel: s.delete,
       confirmVariant: AppButtonVariant.dangerSolid,
     );
-    // API: await sl<ProfileRepository>().deleteAccount();
-    if (confirmed && mounted) context.go(AppRoutes.login);
+    if (!confirmed || !mounted) return;
+    final auth = sl<AuthRepository>();
+    if (StaticMode.enabled) {
+      context.go(AppRoutes.login);
+      return;
+    }
+    // `POST /provider/account/send-code` → SMS kod → `DELETE /provider/account {code}`.
+    final sent = await auth.sendDeleteAccountCode();
+    if (!mounted) return;
+    final sendError = sent.fold((f) => f.message, (_) => null);
+    if (sendError != null) {
+      AppToast.error(context, sendError);
+      return;
+    }
+    final code = await _DeleteCodeSheet.show(context);
+    if (code == null || !mounted) return;
+    final result = await auth.deleteAccount(code);
+    if (!mounted) return;
+    result.fold(
+      (failure) => AppToast.error(context, failure.message),
+      (_) => context.go(AppRoutes.login),
+    );
   }
 
   @override
@@ -86,6 +171,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final saving = context.select<ProfileBloc, bool>(
       (b) => b.state.saveStatus == RequestStatus.loading,
     );
+    final profile = context.select<ProfileBloc, MasterProfileEntity>((b) => b.state.profile);
+    if (!_seeded && profile.fullName.isNotEmpty) _seed(profile);
+    if (!_seeded) {
+      final failed = context.select<ProfileBloc, String?>(
+        (b) => b.state.status == RequestStatus.failure ? (b.state.error ?? s.errorGeneric) : null,
+      );
+      return Scaffold(
+        appBar: AppBar(title: Text(s.editProfile)),
+        body: failed == null
+            ? const Center(child: CircularProgressIndicator())
+            : ErrorView(
+                message: failed,
+                onRetry: () => context.read<ProfileBloc>().add(const ProfileStarted()),
+              ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(s.editProfile)),
       body: Form(
@@ -95,7 +196,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           children: [
             Center(
               child: GestureDetector(
-                onTap: () => ImageSourceSheet.show(context, title: s.profilePhoto, showDelete: true, hints: false),
+                onTap: _changeAvatar,
                 child: Column(
                   children: [
                     SizedBox.square(
@@ -103,7 +204,26 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          InitialsAvatar(name: _initial.fullName, size: 96, bordered: true),
+                          InitialsAvatar(
+                            name: profile.fullName,
+                            size: 96,
+                            bordered: true,
+                            imageUrl: profile.avatarUrl,
+                          ),
+                          if (_avatarBusy)
+                            Positioned.fill(
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.35),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const SizedBox.square(
+                                  dimension: 26,
+                                  child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.cFFFFFF),
+                                ),
+                              ),
+                            ),
                           Positioned(
                             right: -2,
                             bottom: 2,
@@ -132,18 +252,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ),
             ),
             const SizedBox(height: 20),
-            LockedField(
-              label: s.fullNameLabel,
-              value: _initial.fullName,
-              icon: context.appSvgs.userRound,
-              helper: s.verifiedByMyIdLocked,
-              helperIcon: context.appSvgs.circleCheck,
-              helperColor: c.success,
-            ),
+            // MyID bilan tasdiqlangan bo'lsa F.I.Sh qulflangan, aks holda tahrirlanadi.
+            if (profile.verified)
+              LockedField(
+                label: s.fullNameLabel,
+                value: profile.fullName,
+                icon: context.appSvgs.userRound,
+                helper: s.verifiedByMyIdLocked,
+                helperIcon: context.appSvgs.circleCheck,
+                helperColor: c.success,
+              )
+            else
+              AppTextField(
+                controller: _fullName,
+                label: s.fullNameLabel,
+                hint: s.fullNameHint,
+                requiredMark: true,
+                textInputAction: TextInputAction.next,
+                validator: (v) => (v == null || v.trim().length < 3) ? s.requiredField : null,
+              ),
             const SizedBox(height: 18),
             LockedField(
               label: s.phoneNumber,
-              value: PhoneUtils.pretty(_initial.phone),
+              value: PhoneUtils.pretty(profile.phone),
               icon: context.appSvgs.calling,
             ),
             const SizedBox(height: 18),
@@ -252,6 +383,46 @@ class _ExperienceField extends StatelessWidget {
             ],
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Akkauntni o'chirish uchun SMS kod oynasi.
+class _DeleteCodeSheet extends StatefulWidget {
+  const _DeleteCodeSheet();
+
+  static Future<String?> show(BuildContext context) =>
+      showAppSheet<String>(context, builder: (_) => const _DeleteCodeSheet());
+
+  @override
+  State<_DeleteCodeSheet> createState() => _DeleteCodeSheetState();
+}
+
+class _DeleteCodeSheetState extends State<_DeleteCodeSheet> {
+  String _code = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return AppSheetBody(
+      title: s.enterSmsCode,
+      subtitle: s.deleteAccountCodeHint,
+      gap: 16,
+      children: [
+        OtpBoxes(
+          onChanged: (v) => setState(() => _code = v),
+          onCompleted: (v) => setState(() => _code = v),
+        ),
+        AppButton(
+          label: s.delete,
+          icon: context.appSvgs.trash,
+          variant: AppButtonVariant.dangerSolid,
+          height: 48,
+          radius: 16,
+          expand: true,
+          onPressed: _code.length == AppConstants.otpLength ? () => Navigator.of(context).pop(_code) : null,
+        ),
       ],
     );
   }

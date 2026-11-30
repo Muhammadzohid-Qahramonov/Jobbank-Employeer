@@ -8,7 +8,13 @@ sealed class ReviewsEvent extends Equatable {
 }
 
 class ReviewsStarted extends ReviewsEvent {
-  const ReviewsStarted();
+  /// `true` — fon yangilanishi: skelet/xato ko'rsatilmaydi, eski ma'lumot qoladi.
+  final bool silent;
+
+  /// Pull-to-refresh tugaganini bildiradi.
+  final RefreshSignal? done;
+
+  const ReviewsStarted({this.silent = false, this.done});
 }
 
 class ReviewReplied extends ReviewsEvent {

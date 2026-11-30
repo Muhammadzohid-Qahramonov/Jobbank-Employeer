@@ -24,16 +24,22 @@ class CircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: background ?? color.withValues(alpha: 0.12),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap ?? () {},
-        child: SizedBox.square(
-          dimension: size,
-          child: Center(
-            child: AppSvgIcon(icon, size: iconSize ?? size * 0.45, color: color),
+    return PressEffect(
+      enabled: onTap != null,
+      scale: 0.9,
+      child: Material(
+        color: background ?? color.withValues(alpha: 0.12),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap ?? () {},
+          splashColor: color.withValues(alpha: 0.18),
+          highlightColor: color.withValues(alpha: 0.08),
+          child: SizedBox.square(
+            dimension: size,
+            child: Center(
+              child: AppSvgIcon(icon, size: iconSize ?? size * 0.45, color: color),
+            ),
           ),
         ),
       ),

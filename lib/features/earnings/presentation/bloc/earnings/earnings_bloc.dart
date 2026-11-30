@@ -11,6 +11,7 @@ class EarningsBloc extends Bloc<EarningsEvent, EarningsState> {
   EarningsBloc(this._getEarnings) : super(const EarningsState()) {
     on<EarningsPeriodChanged>(_onPeriodChanged);
     on<EarningsRangeSelected>(_onRangeSelected);
+    on<EarningsRefreshed>(_onRefreshed);
   }
 
   Future<void> _onRangeSelected(EarningsRangeSelected event, Emitter<EarningsState> emit) async {
@@ -18,10 +19,10 @@ class EarningsBloc extends Bloc<EarningsEvent, EarningsState> {
     final period = days <= 7
         ? EarningsPeriod.week
         : (days <= 31 ? EarningsPeriod.month : EarningsPeriod.year);
-    emit(state.copyWith(period: period, status: RequestStatus.loading));
-    // API: oraliq bilan so'rov — _getEarnings(EarningsParams(from: event.from, to: event.to)).
-    // STATIK: davr bo'yicha namuna ma'lumot, sanalar tanlangan oraliqqa almashtiriladi.
-    final result = await _getEarnings(period);
+    emit(state.copyWith(period: period, status: RequestStatus.loading, rangeFrom: event.from, rangeTo: event.to));
+    // `GET /provider/earnings?period=custom&from=&to=` (statik rejimda — davr
+    // namunasi tanlangan sanalar bilan).
+    final result = await _getEarnings(EarningsQuery(period, from: event.from, to: event.to));
     result.fold(
       (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
       (earnings) => emit(state.copyWith(
@@ -32,11 +33,25 @@ class EarningsBloc extends Bloc<EarningsEvent, EarningsState> {
   }
 
   Future<void> _onPeriodChanged(EarningsPeriodChanged event, Emitter<EarningsState> emit) async {
-    emit(state.copyWith(period: event.period, status: RequestStatus.loading));
-    final result = await _getEarnings(event.period);
+    emit(state.copyWith(period: event.period, status: RequestStatus.loading, clearRange: true));
+    final result = await _getEarnings(EarningsQuery(event.period));
     result.fold(
       (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
       (earnings) => emit(state.copyWith(status: RequestStatus.success, earnings: earnings)),
     );
+  }
+
+  Future<void> _onRefreshed(EarningsRefreshed event, Emitter<EarningsState> emit) async {
+    final from = state.rangeFrom;
+    final to = state.rangeTo;
+    final result = await _getEarnings(EarningsQuery(state.period, from: from, to: to));
+    result.fold(
+      (_) {},
+      (earnings) => emit(state.copyWith(
+        status: RequestStatus.success,
+        earnings: from != null && to != null ? earnings.withRange(from, to) : earnings,
+      )),
+    );
+    event.done?.complete();
   }
 }

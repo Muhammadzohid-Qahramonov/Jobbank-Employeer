@@ -18,6 +18,12 @@ abstract class ApiConst {
   /// Ro'yxatdan o'tish: SMS kod → `register` (`role = "1"`, `{user, token}`).
   static const String sendRegisterCode = "$mobileApi/auth/send-code";
   static const String register = "$mobileApi/auth/register";
+
+  /// Ro'yxatdan o'tish kodini oldindan tekshirish → `register_token` (60 daq).
+  static const String verifyCode = "$mobileApi/auth/verify-code";
+
+  /// MyID SDK kodi → `myid_token` + shaxs ma'lumotlari.
+  static const String myId = "$mobileApi/auth/myid";
   static const String refreshToken = "$mobileApi/auth/refresh-token";
   static const String logout = "$mobileApi/auth/logout";
 
@@ -35,6 +41,23 @@ abstract class ApiConst {
   static const String profile = "$provider/profile";
   static const String profileAvatar = "$provider/profile/avatar";
 
+  /// Bosh sahifa ko'rsatkichlari (bugungi daromad, so'rovlar...).
+  static const String dashboard = "$provider/dashboard";
+
+  /// Daromad: `?period=week|month|year|custom&from=&to=`.
+  static const String earnings = "$provider/earnings";
+
+  /// Ish hududi `{region_id, district_ids[]}` va ish jadvali.
+  static const String workArea = "$provider/work-area";
+  static const String schedule = "$provider/schedule";
+
+  /// Usta joylashuvi `{lat, lng}` (tezkor arizalarda masofa uchun).
+  static const String location = "$provider/location";
+
+  /// Akkauntni o'chirish: SMS kod → `DELETE {code}`.
+  static const String accountSendCode = "$provider/account/send-code";
+  static const String account = "$provider/account";
+
   /// Buyurtmalar: `?status=all|pending|accepted|in_conversation|on_the_way|done|rejected|canceled`.
   static const String orders = "$provider/orders";
   static String order(int id) => "$provider/orders/$id";
@@ -50,6 +73,9 @@ abstract class ApiConst {
   /// `POST + _method=PUT`), `DELETE`.
   static const String services = "$provider/services";
   static String service(int id) => "$provider/services/$id";
+  static String serviceImages(int id) => "$provider/services/$id/images";
+  static String serviceImage(int id, int imageId) => "$provider/services/$id/images/$imageId";
+  static String serviceReviews(int id) => "$provider/services/$id/reviews";
 
   /// Sharhlar va javob.
   static const String reviews = "$provider/reviews";
@@ -81,6 +107,12 @@ abstract class ApiConst {
   static const String publicRegionsByParent = "$mobileApi/public/regions/by-parent";
   static const String appConfig = "$mobileApi/public/app-config";
   static const String publicStats = "$mobileApi/public/stats";
+
+  /// Bekor qilish / rad etish sabablari: `?role=provider&action=reject|cancel`.
+  static const String cancelReasons = "$mobileApi/public/cancel-reasons";
+
+  /// Matnli sahifalar: `provider-terms | privacy | about`.
+  static String page(String slug) => "$mobileApi/public/pages/$slug";
 
   // ==================== HELPERS ====================
   /// Backend `image` maydoni nisbiy yo'l qaytaradi. To'liq URL ga aylantiramiz.

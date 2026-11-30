@@ -9,12 +9,13 @@ abstract class ServicePhotos {
     return samples[index % samples.length];
   }
 
-  /// [index]-rasm: 0 — tanlangan fayl yoki server rasmi, qolganlari namunaviy.
+  /// [index]-rasm: avval server rasmlari, so'ng yangi tanlangan fayllar;
+  /// rasm bo'lmasa (statik rejim) — namunaviy rasm.
   static ImageProvider provider(BuildContext context, MasterServiceEntity? service, int index) {
-    final local = service?.localImagePath;
-    final url = service?.imageUrl;
-    if (index == 0 && local != null && local.isNotEmpty) return FileImage(File(local));
-    if (index == 0 && url != null && url.isNotEmpty) return CachedNetworkImageProvider(url);
+    final images = service?.images ?? const <ServiceImageEntity>[];
+    final local = service?.localImages ?? const <String>[];
+    if (index < images.length) return CachedNetworkImageProvider(images[index].url);
+    if (index - images.length < local.length) return FileImage(File(local[index - images.length]));
     return AssetImage(of(context, index));
   }
 

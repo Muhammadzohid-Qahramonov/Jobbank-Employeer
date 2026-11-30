@@ -27,12 +27,19 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   }
 
   Future<void> _onLoad(OrdersEvent event, Emitter<OrdersState> emit) async {
-    if (state.orders.isEmpty) emit(state.copyWith(status: RequestStatus.loading));
+    final refresh = event is OrdersRefreshed ? event : null;
+    final silent = refresh?.silent ?? false;
+    if (state.orders.isEmpty && !silent) emit(state.copyWith(status: RequestStatus.loading));
     final result = await _getOrders(const NoParams());
     result.fold(
-      (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
+      (failure) {
+        // Fon yangilanishida xato bo'lsa — eski ro'yxat qoladi.
+        if (silent && state.status == RequestStatus.success) return;
+        emit(state.copyWith(status: RequestStatus.failure, error: failure.message));
+      },
       (orders) => emit(state.copyWith(status: RequestStatus.success, orders: orders)),
     );
+    refresh?.done?.complete();
   }
 
   Future<void> _onAccepted(OrderAccepted event, Emitter<OrdersState> emit) async {

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -93,12 +94,28 @@ class _OrderRouteMapState extends State<OrderRouteMap> {
     });
   }
 
+  /// Ikki nuqta orasidagi masofa, km (haversine).
+  static double _distanceKm(GeoPoint a, GeoPoint b) {
+    const r = 6371.0;
+    double rad(double d) => d * math.pi / 180;
+    final dLat = rad(b.latitude - a.latitude);
+    final dLng = rad(b.longitude - a.longitude);
+    final h = math.pow(math.sin(dLat / 2), 2) +
+        math.cos(rad(a.latitude)) * math.cos(rad(b.latitude)) * math.pow(math.sin(dLng / 2), 2);
+    return 2 * r * math.asin(math.sqrt(h));
+  }
+
+  /// Usta manzildan shuncha km dan uzoq bo'lsa (masalan emulyatorning
+  /// standart joylashuvi yoki noto'g'ri GPS) — marshrut chizilmaydi, kamera
+  /// faqat manzilga yaqinlashadi. Aks holda xarita butun sayyorani ko'rsatadi.
+  static const double _maxRouteKm = 80;
+
   Future<void> _loadRoute() async {
     final position = await sl<GeolocatorService>().tryGetPosition();
     final origin = position == null
-        ? OrdersStaticData.masterLocation
+        ? (StaticMode.enabled ? OrdersStaticData.masterLocation : null)
         : GeoPoint(position.latitude, position.longitude);
-    if (!mounted) return;
+    if (!mounted || origin == null || _distanceKm(origin, widget.destination) > _maxRouteKm) return;
     setState(() => _origin = origin);
     _fitCamera();
 
@@ -133,6 +150,14 @@ class _OrderRouteMapState extends State<OrderRouteMap> {
   void _onMapCreated(ym.YandexMapController controller) {
     _controller = controller;
     _fitCamera(animate: false);
+    // Xarita o'lchami hali 0 bo'lsa, birinchi `moveCamera` e'tiborsiz qoladi
+    // (dunyo ko'rinishi). Joylashuv tugagach yana bir bor moslaymiz.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fitCamera(animate: false);
+    });
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (mounted) _fitCamera(animate: false);
+    });
   }
 
   /// Kamerani manzil, usta va marshrut sig'adigan qilib joylashtiradi.

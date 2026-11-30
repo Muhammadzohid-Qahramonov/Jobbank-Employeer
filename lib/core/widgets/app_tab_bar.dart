@@ -65,6 +65,8 @@ class AppTabBar extends StatelessWidget implements PreferredSizeWidget {
         dividerColor: Colors.transparent,
         labelPadding: EdgeInsets.zero,
         splashBorderRadius: BorderRadius.circular(9),
+        overlayColor: WidgetStatePropertyAll(c.primary.withValues(alpha: 0.06)),
+        onTap: (_) => PressEffect.selection(),
         labelStyle: _style(context, true),
         unselectedLabelStyle: _style(context, false),
         labelColor: c.primary,
@@ -83,21 +85,28 @@ class AppTabBar extends StatelessWidget implements PreferredSizeWidget {
           for (var i = 0; i < labels.length; i++) ...[
             if (i > 0) const SizedBox(width: 4),
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged?.call(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: i == selected
-                      ? _indicator(context)
-                      : const BoxDecoration(color: Colors.transparent),
-                  child: Text(
-                    labels[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _style(context, i == selected),
+              child: PressEffect(
+                scale: 0.96,
+                opacity: 1,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (i != selected) PressEffect.selection();
+                    onChanged?.call(i);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: i == selected
+                        ? _indicator(context)
+                        : const BoxDecoration(color: Colors.transparent),
+                    child: Text(
+                      labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _style(context, i == selected),
+                    ),
                   ),
                 ),
               ),

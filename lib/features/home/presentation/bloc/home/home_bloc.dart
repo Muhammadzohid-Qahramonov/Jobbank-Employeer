@@ -15,13 +15,19 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   Future<void> _onStarted(HomeStarted event, Emitter<HomeState> emit) async {
-    emit(state.copyWith(status: RequestStatus.loading));
+    if (!event.silent) emit(state.copyWith(status: RequestStatus.loading));
     final result = await _getDashboard(const NoParams());
     result.fold(
-      (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
+      (failure) {
+        // Fon yangilanishida xato bo'lsa — eski ma'lumot ko'rinib turadi.
+        if (event.silent && state.status == RequestStatus.success) return;
+        emit(state.copyWith(status: RequestStatus.failure, error: failure.message));
+      },
       (dashboard) => emit(state.copyWith(status: RequestStatus.success, dashboard: dashboard)),
     );
+    event.done?.complete();
   }
+
 
   Future<void> _onToggled(HomeOnlineToggled event, Emitter<HomeState> emit) async {
     // Darhol ko'rsatamiz, xato bo'lsa qaytaramiz.

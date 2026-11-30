@@ -121,12 +121,12 @@ class _OrdersPageState extends State<OrdersPage> {
               children.addAll(_list(completed, (o) => CompletedOrderCard(order: o)));
           }
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              final bloc = context.read<OrdersBloc>()..add(const OrdersRefreshed());
-              await bloc.stream.firstWhere((st) => st.status != RequestStatus.loading);
-            },
+          return AppRefresh(
+            onRefresh: () => RefreshSignal.run(
+              (done) => context.read<OrdersBloc>().add(OrdersRefreshed(silent: true, done: done)),
+            ),
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
               children: children,
             ),

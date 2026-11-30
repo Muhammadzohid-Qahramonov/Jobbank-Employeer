@@ -14,11 +14,19 @@ class DashboardEntity extends Equatable {
   /// O'rtacha reyting.
   final double rating;
 
+  /// Joriy obuna (`dashboard.subscription`); `null` — faol obuna yo'q.
+  final SubscriptionInfo? subscription;
+
+  /// Obuna ma'lumoti dashboard javobida bormi (statik rejim / eski server — yo'q).
+  final bool subscriptionKnown;
+
   const DashboardEntity({
     this.online = false,
     this.todayEarnings = 0,
     this.todayJobs = 0,
     this.rating = 0,
+    this.subscription,
+    this.subscriptionKnown = false,
   });
 
   DashboardEntity copyWith({bool? online}) => DashboardEntity(
@@ -26,8 +34,22 @@ class DashboardEntity extends Equatable {
         todayEarnings: todayEarnings,
         todayJobs: todayJobs,
         rating: rating,
+        subscription: subscription,
+        subscriptionKnown: subscriptionKnown,
       );
 
   @override
-  List<Object?> get props => [online, todayEarnings, todayJobs, rating];
+  List<Object?> get props => [online, todayEarnings, todayJobs, rating, subscription, subscriptionKnown];
+}
+
+/// Ustaning faol obunasi.
+class SubscriptionInfo extends Equatable {
+  final String planTitle;
+  final DateTime? expiresAt;
+  final int daysLeft;
+
+  const SubscriptionInfo({required this.planTitle, this.expiresAt, this.daysLeft = 0});
+
+  @override
+  List<Object?> get props => [planTitle, expiresAt, daysLeft];
 }

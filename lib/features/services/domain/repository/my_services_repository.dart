@@ -11,4 +11,7 @@ abstract interface class MyServicesRepository {
 
   /// Xizmatni butunlay o'chirish.
   Future<Either<Failure, Unit>> delete(String id);
+
+  /// Xizmat bo'yicha so'nggi sharhlar (E4.6).
+  Future<Either<Failure, List<ReviewEntity>>> getReviews(String id, {int limit = 2});
 }
