@@ -89,7 +89,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
 
   void _apply(Either<Failure, OrderEntity> result, Emitter<OrdersState> emit) {
     result.fold(
-      (failure) => emit(state.copyWith(error: failure.message)),
+      (failure) => emit(state.copyWith(error: failure.message, failure: failure)),
       (order) => emit(state.copyWith(
         orders: [for (final o in state.orders) o.number == order.number ? order : o],
       )),

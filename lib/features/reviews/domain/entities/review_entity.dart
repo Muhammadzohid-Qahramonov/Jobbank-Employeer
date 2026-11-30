@@ -1,5 +1,17 @@
 import '../../../../src.dart';
 
+/// Ustaning javobi yuborilish holati.
+enum ReplyStatus {
+  /// Serverda saqlangan.
+  sent,
+
+  /// Yuborilmoqda.
+  sending,
+
+  /// Yuborilmadi — xato matni va "Qayta urinish".
+  failed,
+}
+
 /// Mijoz sharhi (dizayn E7.1).
 class ReviewEntity extends Equatable {
   final String id;
@@ -12,6 +24,18 @@ class ReviewEntity extends Equatable {
   /// Ustaning javobi.
   final String? reply;
 
+  /// Javob holati (yuborilmoqda / yuborilmadi).
+  final ReplyStatus replyStatus;
+
+  /// [ReplyStatus.failed] bo'lsa — xato matni.
+  final String? replyError;
+
+  /// Mijoz biriktirgan rasmlar (to'liq URL).
+  final List<String> images;
+
+  /// Mijozning profil rasmi.
+  final String? clientAvatar;
+
   const ReviewEntity({
     required this.id,
     required this.clientName,
@@ -20,20 +44,30 @@ class ReviewEntity extends Equatable {
     required this.date,
     this.text = '',
     this.reply,
+    this.replyStatus = ReplyStatus.sent,
+    this.replyError,
+    this.images = const [],
+    this.clientAvatar,
   });
 
-  ReviewEntity copyWith({String? reply}) => ReviewEntity(
+  ReviewEntity copyWith({String? reply, ReplyStatus? replyStatus, String? replyError, bool clearReply = false}) =>
+      ReviewEntity(
         id: id,
         clientName: clientName,
         serviceTitle: serviceTitle,
         rating: rating,
         text: text,
         date: date,
-        reply: reply ?? this.reply,
+        reply: clearReply ? null : (reply ?? this.reply),
+        replyStatus: replyStatus ?? this.replyStatus,
+        replyError: replyError,
+        images: images,
+        clientAvatar: clientAvatar,
       );
 
   @override
-  List<Object?> get props => [id, clientName, serviceTitle, rating, text, date, reply];
+  List<Object?> get props =>
+      [id, clientName, serviceTitle, rating, text, date, reply, replyStatus, replyError, images, clientAvatar];
 }
 
 /// "Mijozlar nimani yoqtirdi" tegi.

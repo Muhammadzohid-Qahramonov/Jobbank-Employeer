@@ -24,3 +24,18 @@ class ChatMessageSent extends ChatEvent {
   @override
   List<Object?> get props => [text];
 }
+
+/// Yuborilmagan xabarni qayta yuborish.
+class ChatMessageRetried extends ChatEvent {
+  final String id;
+
+  const ChatMessageRetried(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
+/// Chat ochiq paytdagi fon yangilanishi (yangi xabarlar).
+class ChatRefreshed extends ChatEvent {
+  const ChatRefreshed();
+}

@@ -213,40 +213,45 @@ class _NavItem extends StatelessWidget {
           if (!selected) PressEffect.selection();
           onTap();
         },
-        child: PressEffect(
-          scale: 0.9,
-          opacity: 1,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 52,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: selected ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Badge(
-                  isLabelVisible: badge > 0,
-                  label: Text('$badge'),
-                  offset: const Offset(-8, -2),
-                  child: Center(
-                    child: AppSvgIcon(selected ? activeIcon : icon, color: color, size: 22),
+        // Bosilganda ikonka ostidagi "pill" och ko'k rangga kiradi.
+        child: PressEffect.builder(
+          scale: 0.92,
+          builder: (context, pressed) => SizedBox(
+            width: double.infinity,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 52,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? c.primary.withValues(alpha: pressed ? 0.2 : 0.12)
+                        : (pressed ? PressEffect.pressedColor(context) : Colors.transparent),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Badge(
+                    isLabelVisible: badge > 0,
+                    label: Text('$badge'),
+                    offset: const Offset(-8, -2),
+                    child: Center(
+                      child: AppSvgIcon(selected ? activeIcon : icon, color: color, size: 22),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.appTextTheme.navLabel.copyWith(
-                  color: color,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.appTextTheme.navLabel.copyWith(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -114,9 +114,18 @@ class AppRouter {
             parentNavigatorKey: rootNavigatorKey,
             path: 'chat',
             builder: (context, state) =>
-                OrderChatPage(number: state.pathParameters['number'] ?? ''),
+                OrderChatPage(
+                  number: state.pathParameters['number'] ?? '',
+                  thread: state.extra is ChatThreadEntity ? state.extra! as ChatThreadEntity : null,
+                ),
           ),
         ],
+      ),
+
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: AppRoutes.chats,
+        builder: (context, state) => const ChatsPage(),
       ),
 
       // ==================== Profil bo'limlari ====================

@@ -25,5 +25,10 @@ abstract interface class OrdersRepository {
   /// Mijoz bilan yozishma.
   Future<Either<Failure, List<ChatMessageEntity>>> getChat(String number);
 
-  Future<Either<Failure, ChatMessageEntity>> sendMessage(String number, String text);
+  Future<Either<Failure, ChatMessageEntity>> sendMessage(String number, String text, {String? clientId});
+
+  /// Suhbatlar ro'yxati (`GET /user/chats`).
+  Future<Either<Failure, List<ChatThreadEntity>>> getChats();
+
+  Future<Either<Failure, Unit>> deleteChat(String number);
 }

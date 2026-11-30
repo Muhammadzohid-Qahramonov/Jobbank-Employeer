@@ -35,14 +35,15 @@ class InitialsAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.color;
+    final hasImage = imageUrl?.isNotEmpty ?? false;
+    // Rasm bo'lsa — butun doirani to'ldiradi (hoshiyasiz), aks holda bosh harflar.
     final avatar = Container(
       width: size,
       height: size,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: c.primaryLight,
         shape: BoxShape.circle,
-        border: bordered ? Border.all(color: c.primary, width: 2) : null,
+        border: bordered && !hasImage ? Border.all(color: c.primary, width: 2) : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: AvatarImage(
@@ -101,7 +102,6 @@ class GradientAvatar extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      alignment: Alignment.center,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
@@ -138,23 +138,34 @@ class AvatarImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = url;
-    if (value == null || value.isEmpty) return fallback;
+    final placeholder = Center(child: fallback);
+    if (value == null || value.isEmpty) return placeholder;
+    // Doirani to'liq to'ldiradi (BoxFit.cover), atrofda bo'sh joy qolmaydi.
     if (value.startsWith('file:')) {
-      return Image.file(
-        File(Uri.parse(value).toFilePath()),
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        errorBuilder: (_, __, ___) => fallback,
+      return SizedBox.expand(
+        child: Image.file(
+          File(Uri.parse(value).toFilePath()),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => placeholder,
+        ),
       );
     }
-    return CachedNetworkImage(
-      imageUrl: value,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      placeholder: (_, __) => fallback,
-      errorWidget: (_, __, ___) => fallback,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side = constraints.maxWidth.isFinite ? constraints.maxWidth : 96.0;
+        return SizedBox.expand(
+          child: CachedNetworkImage(
+            imageUrl: value,
+            // Avatar o'lchamiga yaqin dekodlash (server 1024 px qaytaradi);
+            // yotiq rasm ham xira bo'lmasligi uchun 2 baravar zaxira.
+            memCacheWidth: (side * MediaQuery.devicePixelRatioOf(context) * 2).round().clamp(64, 1024).toInt(),
+            fadeInDuration: const Duration(milliseconds: 150),
+            fit: BoxFit.cover,
+            placeholder: (_, __) => placeholder,
+            errorWidget: (_, __, ___) => placeholder,
+          ),
+        );
+      },
     );
   }
 }

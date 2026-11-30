@@ -18,7 +18,12 @@ abstract interface class OrdersRemoteDataSource {
 
   Future<List<ChatMessageEntity>> getChat(String number);
 
-  Future<ChatMessageEntity> sendMessage(String number, String text);
+  Future<ChatMessageEntity> sendMessage(String number, String text, {String? clientId});
+
+  Future<List<ChatThreadEntity>> getChats();
+
+  /// `DELETE /user/chats/{order_id}` — yangi xabar kelguncha yashiriladi.
+  Future<void> deleteChat(String number);
 }
 
 /// Buyurtmalar (E2.1, E2.3, E3.1–E3.8) — mobil API:
@@ -154,7 +159,9 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
       quantity: jsonInt(json['quantity'], 1) < 1 ? 1 : jsonInt(json['quantity'], 1),
       price: _priceOf(json),
       finalPrice: jsonDoubleOrNull(json['final_price'])?.round(),
-      clientName: jsonStringOrNull(user['full_name']) ?? 'Mijoz',
+      // Buyurtmada kiritilgan ism (`client_name`), bo'lmasa akkaunt ismi.
+      clientName: jsonStringOrNull(json['client_name']) ?? jsonStringOrNull(user['full_name']) ?? 'Mijoz',
+      clientAvatar: _avatar(user['avatar']),
       // Qabul qilinmaguncha `phone` = null, `phone_masked` = "+998 90 *** ** 21".
       clientPhone: jsonStringOrNull(user['phone']) ??
           jsonStringOrNull(user['phone_masked']) ??
@@ -186,6 +193,9 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
         text: jsonString(json['text']),
         time: jsonDate(json['created_at'])?.toLocal() ?? DateTime.now(),
         mine: jsonBool(json['is_mine']),
+        // Qabul qiluvchi o'qigan: `is_read` yoki `read_at`.
+        read: jsonBool(json['is_read']) || json['read_at'] != null,
+        clientId: jsonStringOrNull(json['client_id']),
       );
 
   /// Holatni o'zgartirib, yangilangan buyurtmani qaytaradi.
@@ -422,7 +432,7 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
   }
 
   @override
-  Future<ChatMessageEntity> sendMessage(String number, String text) async {
+  Future<ChatMessageEntity> sendMessage(String number, String text, {String? clientId}) async {
     if (StaticMode.enabled) {
       final message = ChatMessageEntity(
         id: 'local-${DateTime.now().microsecondsSinceEpoch}',
@@ -434,10 +444,88 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
       return message;
     }
     return dioGuard(() async {
-      final response = await _dio.post(ApiConst.orderMessages(idOf(number)), data: {'text': text});
+      final response = await _dio.post(
+        ApiConst.orderMessages(idOf(number)),
+        data: {'text': text, if (clientId != null) 'client_id': clientId},
+      );
       final data = ApiEnvelope.dataMap(response.data);
       final json = data.containsKey('message') ? jsonMap(data['message']) : data;
       return _message({...json, 'is_mine': true});
+    });
+  }
+
+  /// `GET /user/chats` — `{order_id, order, peer, last_message, unread_count}`.
+  @override
+  Future<List<ChatThreadEntity>> getChats() async {
+    if (StaticMode.enabled) {
+      await StaticMode.delay(300);
+      final threads = <ChatThreadEntity>[];
+      for (final order in _orders) {
+        if (order.status != OrderStatus.assigned && order.status != OrderStatus.started) continue;
+        final messages = (_chats[order.number] ??= OrdersStaticData.chat(order.number))
+            .where((m) => !m.isSystem)
+            .toList();
+        if (messages.isEmpty) continue;
+        final last = messages.last;
+        threads.add(ChatThreadEntity(
+          orderNumber: order.number,
+          clientName: order.clientName,
+          serviceTitle: order.serviceTitle,
+          lastMessage: last.text,
+          lastFromMe: last.mine,
+          lastAt: last.time,
+          unread: last.mine ? 0 : 1,
+        ));
+      }
+      return threads;
+    }
+    return dioGuard(() async {
+      final response = await _dio.get(ApiConst.chats);
+      final body = jsonMap(response.data);
+      final data = body['data'];
+      final list = data is List
+          ? data
+          : jsonList(jsonMap(data)['chats'] ?? jsonMap(data)['threads'] ?? jsonMap(data)['items']);
+      return [for (final item in list) _thread(jsonMap(item))]..sort((a, b) => b.lastAt.compareTo(a.lastAt));
+    });
+  }
+
+  /// `ui-avatars.com` — server yasagan standart rasm, bosh harflar afzal.
+  static String? _avatar(dynamic value) {
+    final url = jsonStringOrNull(value);
+    if (url == null || url.isEmpty || url.contains('ui-avatars.com')) return null;
+    return ApiConst.imageUrl(url);
+  }
+
+  static ChatThreadEntity _thread(Map<String, dynamic> json) {
+    final order = jsonMap(json['order']);
+    final orderId = jsonInt(json['order_id'] ?? order['id']);
+    final peer = jsonMap(json['peer'] ?? json['user'] ?? json['client']);
+    final last = jsonMap(json['last_message']);
+    final service = jsonMap(json['service'] ?? order['service']);
+    final files = jsonList(last['files']);
+    final text = jsonString(last['text']);
+    return ChatThreadEntity(
+      orderNumber: jsonStringOrNull(order['number']) ?? 'JB-$orderId',
+      clientName: jsonStringOrNull(peer['full_name']) ?? jsonStringOrNull(peer['name']) ?? 'Mijoz',
+      clientAvatar: _avatar(peer['avatar']),
+      clientId: jsonIntOrNull(peer['id']),
+      serviceTitle: jsonString(service['title'] ?? service['title_uz'] ?? json['title']),
+      lastMessage: text,
+      lastHasMedia: text.isEmpty && files.isNotEmpty,
+      lastFromMe: jsonBool(last['is_mine']),
+      lastRead: jsonBool(last['is_read']) || last['read_at'] != null,
+      lastAt: jsonDate(last['created_at'] ?? json['updated_at'])?.toLocal() ?? DateTime.now(),
+      unread: jsonInt(json['unread_count']),
+    );
+  }
+
+  @override
+  Future<void> deleteChat(String number) async {
+    if (StaticMode.enabled) return StaticMode.delay(200);
+    await dioGuard(() async {
+      final response = await _dio.delete(ApiConst.chat(idOf(number)));
+      ApiEnvelope.ensure(response.data);
     });
   }
 }

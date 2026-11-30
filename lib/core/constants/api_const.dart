@@ -97,6 +97,9 @@ abstract class ApiConst {
 
   // ==================== CHAT (buyurtma bo'yicha, har ikki rol) ====================
   static const String chats = "$mobileApi/user/chats";
+
+  /// Suhbatni "faqat o'zim uchun" o'chirish (`DELETE`).
+  static String chat(int orderId) => "$mobileApi/user/chats/$orderId";
   static String orderMessages(int orderId) => "$mobileApi/user/orders/$orderId/messages";
   static String orderMessagesRead(int orderId) => "$mobileApi/user/orders/$orderId/messages/read";
 

@@ -1,24 +1,31 @@
+import 'dart:async';
+
 import '../../../../src.dart';
 
 /// Mijoz bilan chat (dizayn E3.8).
+///
+/// [thread] — "Xabarlar" ro'yxatidan ochilganda mijoz ismi va rasmi
+/// (buyurtma bosh ro'yxatda bo'lmasa ham sarlavha to'liq chiqadi).
 class OrderChatPage extends StatelessWidget {
   final String number;
+  final ChatThreadEntity? thread;
 
-  const OrderChatPage({super.key, required this.number});
+  const OrderChatPage({super.key, required this.number, this.thread});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => sl<ChatBloc>()..add(ChatOpened(number)),
-      child: _ChatView(number: number),
+      child: _ChatView(number: number, thread: thread),
     );
   }
 }
 
 class _ChatView extends StatefulWidget {
   final String number;
+  final ChatThreadEntity? thread;
 
-  const _ChatView({required this.number});
+  const _ChatView({required this.number, this.thread});
 
   @override
   State<_ChatView> createState() => _ChatViewState();
@@ -28,11 +35,59 @@ class _ChatViewState extends State<_ChatView> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
+  /// Chat ochiq paytda yangi xabarlarni tekshirish (real-vaqt ulanguncha).
+  static const Duration _refreshEvery = Duration(seconds: 8);
+  Timer? _timer;
+
+  /// Ekranda allaqachon ko'rsatilgan xabarlar — faqat yangilari animatsiya
+  /// bilan chiqadi (birinchi yuklanishdagilar — animatsiyasiz).
+  final Set<String> _seen = {};
+  bool _initialized = false;
+  int _lastCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!StaticMode.enabled) {
+      _timer = Timer.periodic(_refreshEvery, (_) {
+        if (mounted) context.read<ChatBloc>().add(const ChatRefreshed());
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _timer?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent + 120,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  /// Yangi xabar keldi: pastga yaqin bo'lsa (yoki o'zimiz yozgan bo'lsak) —
+  /// ro'yxat pastga suriladi.
+  void _onMessagesChanged(ChatState state) {
+    final count = state.messages.length;
+    if (count > _lastCount && _lastCount > 0 && _scroll.hasClients) {
+      final nearBottom = _scroll.position.maxScrollExtent - _scroll.offset < 160;
+      if (nearBottom || state.messages.last.mine) _scrollToBottom();
+    }
+    if (!_initialized && state.status == RequestStatus.success) {
+      _initialized = true;
+      _seen.addAll(state.messages.map((m) => m.viewKey));
+      _scrollToBottom();
+    }
+    _lastCount = count;
   }
 
   void _send([String? text]) {
@@ -40,15 +95,7 @@ class _ChatViewState extends State<_ChatView> {
     if (value.isEmpty) return;
     context.read<ChatBloc>().add(ChatMessageSent(value));
     _input.clear();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent + 80,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+    _scrollToBottom();
   }
 
   @override
@@ -56,6 +103,7 @@ class _ChatViewState extends State<_ChatView> {
     final s = context.s;
     final c = context.color;
     final order = context.select<OrdersBloc, OrderEntity?>((b) => b.state.byNumber(widget.number));
+    final thread = widget.thread;
     final quickReplies = [s.replyOnTheWay, s.replyFiveMinutes, s.replyArrived];
 
     return Scaffold(
@@ -78,33 +126,35 @@ class _ChatViewState extends State<_ChatView> {
             ),
           ),
         ),
-        title: order == null
-            ? Text(widget.number)
-            : Row(
+        title: Row(
+          children: [
+            InitialsAvatar(
+              name: order?.clientName ?? thread?.clientName ?? widget.number,
+              size: 40,
+              imageUrl: order?.clientAvatar ?? thread?.clientAvatar,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InitialsAvatar(name: order.clientName, size: 40),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          order.clientName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.appTextTheme.titleMedium.copyWith(fontSize: 15),
-                        ),
-                        Text(
-                          '${order.number} · ${order.serviceTitle}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.appTextTheme.caption.copyWith(fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    order?.clientName ?? thread?.clientName ?? widget.number,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.appTextTheme.titleMedium.copyWith(fontSize: 15),
+                  ),
+                  Text(
+                    '${widget.number} · ${order?.serviceTitle ?? thread?.serviceTitle ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.appTextTheme.caption.copyWith(fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
         actions: [
           if (order != null)
             Padding(
@@ -119,16 +169,29 @@ class _ChatViewState extends State<_ChatView> {
             ),
         ],
       ),
-      body: BlocBuilder<ChatBloc, ChatState>(
+      body: BlocConsumer<ChatBloc, ChatState>(
+        listenWhen: (a, b) => a.messages.length != b.messages.length || a.status != b.status,
+        listener: (context, state) => _onMessagesChanged(state),
         builder: (context, state) {
           if (state.status == RequestStatus.loading && state.messages.isEmpty) {
             return const Center(child: CircularProgressIndicator());
+          }
+          if (!_initialized && state.status == RequestStatus.success) {
+            _seen.addAll(state.messages.map((m) => m.viewKey));
           }
           return ListView(
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
-              for (final message in state.messages) _MessageView(message: message),
+              for (final message in state.messages)
+                _MessageAppear(
+                  key: ValueKey(message.viewKey),
+                  // Yangi xabar: o'zimizniki o'ngdan, mijozniki chapdan uchib kiradi.
+                  animate: _seen.add(message.viewKey),
+                  fromRight: message.mine,
+                  system: message.isSystem,
+                  child: _MessageView(message: message),
+                ),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
@@ -229,46 +292,173 @@ class _MessageView extends StatelessWidget {
     }
 
     final mine = message.mine;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Align(
-        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: context.w * 0.68),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-            decoration: BoxDecoration(
-              color: mine ? c.primary : c.surfaceSecondary,
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(18),
-                topRight: const Radius.circular(18),
-                bottomLeft: Radius.circular(mine ? 18 : 4),
-                bottomRight: Radius.circular(mine ? 4 : 18),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  message.text,
-                  style: context.appTextTheme.bodyMedium.copyWith(
-                    color: mine ? AppColors.cFFFFFF : c.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  s.hm(message.time),
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                    color: mine ? AppColors.cFFFFFF.withValues(alpha: 0.75) : c.hint,
-                  ),
-                ),
-              ],
+    final sending = mine && message.sendStatus == ChatSendStatus.sending;
+    final failed = mine && message.sendStatus == ChatSendStatus.failed;
+    final metaColor = mine ? AppColors.cFFFFFF.withValues(alpha: 0.75) : c.hint;
+    final bubble = Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: context.w * 0.68),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          decoration: BoxDecoration(
+            color: mine ? c.primary : c.surfaceSecondary,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(mine ? 18 : 4),
+              bottomRight: Radius.circular(mine ? 4 : 18),
             ),
           ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message.text,
+                style: context.appTextTheme.bodyMedium.copyWith(
+                  color: mine ? AppColors.cFFFFFF : c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    s.hm(message.time),
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: metaColor,
+                    ),
+                  ),
+                  // Telegram kabi: yuborilmoqda — soat, yuborildi — ✓,
+                  // mijoz o'qidi — ✓✓, yuborilmadi — ogohlantirish.
+                  if (mine) ...[
+                    const SizedBox(width: 4),
+                    AppSvgIcon(
+                      sending
+                          ? context.appSvgs.timeCircle
+                          : failed
+                              ? context.appSvgs.dangerBold
+                              : (message.read ? context.appSvgs.checkCheck : context.appSvgs.checkLine),
+                      size: message.read && !sending && !failed ? 15 : 13,
+                      color: failed || message.read ? AppColors.cFFFFFF : metaColor,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+    if (!failed) return Padding(padding: const EdgeInsets.only(bottom: 10), child: bubble);
+    // Yuborilmadi: ostida xato matni va "Qayta urinish".
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Opacity(opacity: 0.7, child: bubble),
+          const SizedBox(height: 4),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => context.read<ChatBloc>().add(ChatMessageRetried(message.id)),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: context.w * 0.8),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: '${message.error ?? s.messageNotSent} · '),
+                    TextSpan(
+                      text: s.retry,
+                      style: TextStyle(fontWeight: FontWeight.w700, color: c.primary),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 12,
+                  height: 16 / 12,
+                  fontWeight: FontWeight.w500,
+                  color: c.danger,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// iMessage uslubidagi paydo bo'lish: pufakcha yon tomondan siljib, biroz
+/// kattalashib va shaffoflikdan chiqib keladi. Tizim xabarlari — faqat
+/// shaffoflik va kichik kattalashish.
+class _MessageAppear extends StatefulWidget {
+  final Widget child;
+  final bool animate;
+  final bool fromRight;
+  final bool system;
+
+  const _MessageAppear({
+    super.key,
+    required this.child,
+    required this.animate,
+    required this.fromRight,
+    required this.system,
+  });
+
+  @override
+  State<_MessageAppear> createState() => _MessageAppearState();
+}
+
+class _MessageAppearState extends State<_MessageAppear> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+    value: widget.animate ? 0 : 1,
+  );
+
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0, 0.5, curve: Curves.easeOut),
+  );
+
+  late final Animation<Offset> _slide = Tween<Offset>(
+    begin: Offset(widget.system ? 0 : (widget.fromRight ? 0.45 : -0.45), widget.system ? 0.2 : 0.15),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  late final Animation<double> _scale = Tween<double>(begin: widget.system ? 0.9 : 0.8, end: 1).animate(
+    CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_controller.isCompleted) return widget.child;
+    final alignment = widget.system
+        ? Alignment.center
+        : (widget.fromRight ? Alignment.bottomRight : Alignment.bottomLeft);
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: _slide,
+        child: ScaleTransition(scale: _scale, alignment: alignment, child: widget.child),
       ),
     );
   }

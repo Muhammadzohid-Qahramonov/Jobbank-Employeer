@@ -8,7 +8,11 @@ import '../../src.dart';
 /// `GestureDetector` avvalgidek ishlaydi. Ro'yxat surilganda (barmoq
 /// [_slop] dan ko'p siljisa) effekt bekor bo'ladi.
 class PressEffect extends StatefulWidget {
-  final Widget child;
+  final Widget? child;
+
+  /// Bosilgan holatga qarab chiziladigan vidjet (masalan fon rangini
+  /// o'zgartirish uchun) — [child] o'rniga.
+  final Widget Function(BuildContext context, bool pressed)? builder;
 
   /// `false` — effekt yo'q (masalan tugma o'chiq yoki yuklanmoqda).
   final bool enabled;
@@ -21,11 +25,24 @@ class PressEffect extends StatefulWidget {
 
   const PressEffect({
     super.key,
-    required this.child,
+    required Widget this.child,
     this.enabled = true,
     this.scale = 0.97,
     this.opacity = 0.9,
-  });
+  }) : builder = null;
+
+  /// Bosilganda rang o'zgaradigan variant: `builder(context, pressed)`.
+  const PressEffect.builder({
+    super.key,
+    required Widget Function(BuildContext context, bool pressed) this.builder,
+    this.enabled = true,
+    this.scale = 0.97,
+    this.opacity = 1,
+  }) : child = null;
+
+  /// Bosilgandagi standart fon rangi (asosiy rangning och tusi).
+  static Color pressedColor(BuildContext context) =>
+      context.color.primary.withValues(alpha: context.isDarkMode ? 0.16 : 0.10);
 
   /// Tab / menyu almashganda yengil tebranish.
   static void selection() => HapticFeedback.selectionClick();
@@ -49,7 +66,8 @@ class _PressEffectState extends State<PressEffect> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    final content = widget.builder?.call(context, _pressed && widget.enabled) ?? widget.child!;
+    if (!widget.enabled) return content;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (e) {
@@ -69,7 +87,7 @@ class _PressEffectState extends State<PressEffect> {
         child: AnimatedOpacity(
           opacity: _pressed ? widget.opacity : 1,
           duration: const Duration(milliseconds: 120),
-          child: widget.child,
+          child: content,
         ),
       ),
     );

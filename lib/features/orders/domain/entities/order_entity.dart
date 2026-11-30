@@ -57,6 +57,9 @@ class OrderEntity extends Equatable {
   /// Yashirilgan raqam: "+998 90 *** ** 21".
   final String clientPhone;
 
+  /// Mijozning profil rasmi (bo'lmasa — bosh harflar).
+  final String? clientAvatar;
+
   /// Qisqa manzil (kartada).
   final String address;
 
@@ -109,6 +112,7 @@ class OrderEntity extends Equatable {
     this.finalPrice,
     this.priceNote,
     this.clientPhone = '',
+    this.clientAvatar,
     this.address = '',
     this.fullAddress = '',
     this.location,
@@ -165,6 +169,7 @@ class OrderEntity extends Equatable {
       priceNote: priceNote ?? this.priceNote,
       clientName: clientName,
       clientPhone: clientPhone,
+      clientAvatar: clientAvatar,
       address: address,
       fullAddress: fullAddress,
       location: location,
@@ -196,6 +201,7 @@ class OrderEntity extends Equatable {
         priceNote,
         clientName,
         clientPhone,
+        clientAvatar,
         address,
         fullAddress,
         location,

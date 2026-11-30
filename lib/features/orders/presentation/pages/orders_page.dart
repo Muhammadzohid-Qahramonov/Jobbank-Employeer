@@ -50,14 +50,38 @@ class _OrdersPageState extends State<OrdersPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(s.orders),
-        actions: [
-          IconButton(
+        // Qidiruv — chapda, xabarlar — o'ngda.
+        leadingWidth: 60,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: IconButton(
             tooltip: s.search,
             icon: AppSvgIcon(_searching ? context.appSvgs.closeSmall : context.appSvgs.search),
             onPressed: () => setState(() {
               _searching = !_searching;
               _query = '';
             }),
+          ),
+        ),
+        actions: [
+          // Suhbatlar ro'yxati (mijozlar bilan chatlar).
+          Builder(
+            builder: (context) {
+              // O'qilmagan xabarlar soni (`dashboard.unread_messages`).
+              final unread = context.select<HomeBloc, int>((b) => b.state.dashboard.unreadMessages);
+              return IconButton(
+                tooltip: s.chats,
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text(unread > 99 ? '99+' : '$unread'),
+                  child: AppSvgIcon(context.appSvgs.chat),
+                ),
+                onPressed: () async {
+                  await context.push(AppRoutes.chats);
+                  if (context.mounted) context.read<HomeBloc>().add(const HomeStarted(silent: true));
+                },
+              );
+            },
           ),
           const SizedBox(width: 4),
         ],

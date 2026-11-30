@@ -9,6 +9,8 @@
 		<string>yandexmaps</string>
 		<string>yandexnavi</string>
 		<string>comgooglemaps</string>
+		<string>dgis</string>
+		<string>waze</string>
 		<string>tel</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

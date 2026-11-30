@@ -284,7 +284,7 @@ abstract class CallClientSheet {
               ),
               const SizedBox(height: 6),
               Text(
-                order.clientPhone,
+                PhoneUtils.display(order.clientPhone),
                 style: TextStyle(
                   fontFamily: AppTextStyles.fontFamily,
                   fontSize: 16,
@@ -327,143 +327,150 @@ abstract class CallClientSheet {
 }
 
 /// Yo'nalishni ochish uchun navigator ilovalari (dizayn E10.6).
+/// Telefonda o'rnatilgan xarita / navigator ilovalari (Telegram'dagi
+/// "Yo'nalish" kabi). Faqat o'rnatilganlari ro'yxatda chiqadi.
 enum NavigatorApp {
+  appleMaps,
+  googleMaps,
   yandexNavigator,
   yandexMaps,
-  googleMaps;
-
-  static const _prefsKey = 'route_navigator_app';
-
-  /// "Tanlovni eslab qolish" bilan saqlangan ilova (bo'lmasa — `null`).
-  static NavigatorApp? get saved {
-    final name = sl<SharedPreferencesService>().getString(key: _prefsKey);
-    for (final app in values) {
-      if (app.name == name) return app;
-    }
-    return null;
-  }
-
-  static Future<void> save(NavigatorApp? app) {
-    final prefs = sl<SharedPreferencesService>();
-    return app == null ? prefs.remove(key: _prefsKey) : prefs.setString(key: _prefsKey, value: app.name);
-  }
+  twoGis,
+  waze;
 
   String label(AppStrings s) => switch (this) {
+        NavigatorApp.appleMaps => s.appleMaps,
+        NavigatorApp.googleMaps => s.googleMaps,
         NavigatorApp.yandexNavigator => s.yandexNavigator,
         NavigatorApp.yandexMaps => s.yandexMaps,
-        NavigatorApp.googleMaps => s.googleMaps,
+        NavigatorApp.twoGis => '2GIS',
+        NavigatorApp.waze => 'Waze',
       };
 
   /// Ilova belgisidagi qisqa yozuv va rangi.
-  (String, Color) badge(AppThemeColors c) => switch (this) {
-        NavigatorApp.yandexNavigator => ('YN', c.danger),
-        NavigatorApp.yandexMaps => ('YX', c.warning),
-        NavigatorApp.googleMaps => ('G', c.success),
+  (String, Color) get badge => switch (this) {
+        NavigatorApp.appleMaps => ('', const Color(0xFF34C759)),
+        NavigatorApp.googleMaps => ('G', const Color(0xFF34A853)),
+        NavigatorApp.yandexNavigator => ('YN', const Color(0xFFFC3F1D)),
+        NavigatorApp.yandexMaps => ('Y', const Color(0xFFFFCC00)),
+        NavigatorApp.twoGis => ('2G', const Color(0xFF19AA1E)),
+        NavigatorApp.waze => ('W', const Color(0xFF33CCFF)),
       };
 
-  /// Ustaning joylashuvidan buyurtma manziligacha avtomobil marshrutini
-  /// ochadi. Ilova o'rnatilmagan bo'lsa — brauzerda.
-  Future<void> open(OrderEntity order) async {
+  /// Manzilgacha avtomobil marshruti (ilova sxemasi).
+  String routeUri(double lat, double lng) => switch (this) {
+        NavigatorApp.appleMaps => 'maps://?daddr=$lat,$lng&dirflg=d',
+        NavigatorApp.googleMaps => Platform.isIOS
+            ? 'comgooglemaps://?daddr=$lat,$lng&directionsmode=driving'
+            : 'google.navigation:q=$lat,$lng&mode=d',
+        NavigatorApp.yandexNavigator => 'yandexnavi://build_route_on_map?lat_to=$lat&lon_to=$lng',
+        NavigatorApp.yandexMaps => 'yandexmaps://maps.yandex.ru/?rtext=~$lat,$lng&rtt=auto',
+        NavigatorApp.twoGis => 'dgis://2gis.ru/routeSearch/rsType/car/to/$lng,$lat',
+        NavigatorApp.waze => 'waze://?ll=$lat,$lng&navigate=yes',
+      };
+
+  /// O'rnatilganligini tekshirish uchun sxema (iOS: Info.plist →
+  /// `LSApplicationQueriesSchemes`, Android: manifest → `<queries>`).
+  String get probeUri => switch (this) {
+        NavigatorApp.appleMaps => 'maps://',
+        NavigatorApp.googleMaps => Platform.isIOS ? 'comgooglemaps://' : 'google.navigation:q=0,0',
+        NavigatorApp.yandexNavigator => 'yandexnavi://',
+        NavigatorApp.yandexMaps => 'yandexmaps://',
+        NavigatorApp.twoGis => 'dgis://',
+        NavigatorApp.waze => 'waze://',
+      };
+
+  /// Telefonda o'rnatilgan ilovalar (Apple Maps iOS'da doim bor).
+  static Future<List<NavigatorApp>> installed() async {
     final launcher = sl<UrlLauncherService>();
-    final point = order.location;
-    if (point == null) {
-      final query = Uri.encodeComponent(order.fullAddress.isEmpty ? order.address : order.fullAddress);
-      await launcher.launchInBrowser(
-        this == NavigatorApp.googleMaps
-            ? 'https://www.google.com/maps/search/?api=1&query=$query'
-            : 'https://yandex.uz/maps/?text=$query',
-      );
-      return;
+    final result = <NavigatorApp>[];
+    for (final app in values) {
+      if (app == NavigatorApp.appleMaps) {
+        if (Platform.isIOS) result.add(app);
+        continue;
+      }
+      try {
+        if (await launcher.canLaunchCustomUrl(app.probeUri)) result.add(app);
+      } catch (_) {}
     }
-    final lat = point.latitude;
-    final lng = point.longitude;
-    final yandexWeb = 'https://yandex.uz/maps/?rtext=~$lat,$lng&rtt=auto';
-    Future<bool> app(String uri) =>
-        launcher.launchCustomUri(Uri.parse(uri), mode: LaunchMode.externalApplication);
-
-    switch (this) {
-      case NavigatorApp.yandexNavigator:
-        if (await app('yandexnavi://build_route_on_map?lat_to=$lat&lon_to=$lng')) return;
-        if (await app('yandexmaps://maps.yandex.ru/?rtext=~$lat,$lng&rtt=auto')) return;
-        await launcher.launchInBrowser(yandexWeb);
-      case NavigatorApp.yandexMaps:
-        if (await app('yandexmaps://maps.yandex.ru/?rtext=~$lat,$lng&rtt=auto')) return;
-        await launcher.launchInBrowser(yandexWeb);
-      case NavigatorApp.googleMaps:
-        if (Platform.isIOS && await app('comgooglemaps://?daddr=$lat,$lng&directionsmode=driving')) return;
-        final web = 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving';
-        if (await app(web)) return;
-        await launcher.launchInBrowser(web);
-    }
+    return result;
   }
+
+  Future<bool> open(double lat, double lng) =>
+      sl<UrlLauncherService>().launchCustomUri(Uri.parse(routeUri(lat, lng)), mode: LaunchMode.externalApplication);
 }
 
-/// "Yo'nalishni qayerda ochamiz?" oynasi (dizayn E10.6).
-class NavigatorSheet extends StatefulWidget {
+/// "Yo'nalishni ochish" (Telegram'dagi kabi): telefondagi xarita ilovalari
+/// ro'yxati; bittasi bosilsa — darhol marshrut ochiladi. Android'da yana
+/// "Boshqa ilova" (tizim tanlovi), ilova topilmasa — brauzer.
+class NavigatorSheet extends StatelessWidget {
   final OrderEntity order;
+  final List<NavigatorApp> apps;
 
-  const NavigatorSheet({super.key, required this.order});
+  const NavigatorSheet({super.key, required this.order, required this.apps});
 
-  static Future<NavigatorApp?> show(BuildContext context, OrderEntity order) =>
-      showAppSheet<NavigatorApp>(context, builder: (_) => NavigatorSheet(order: order));
-
-  @override
-  State<NavigatorSheet> createState() => _NavigatorSheetState();
-}
-
-class _NavigatorSheetState extends State<NavigatorSheet> {
-  NavigatorApp _app = NavigatorApp.yandexNavigator;
-  bool _remember = true;
-
-  Future<void> _open() async {
-    await NavigatorApp.save(_remember ? _app : null);
-    if (mounted) Navigator.of(context).pop(_app);
+  static Future<void> show(BuildContext context, OrderEntity order) async {
+    final apps = await NavigatorApp.installed();
+    if (!context.mounted) return;
+    await showAppSheet<void>(context, builder: (_) => NavigatorSheet(order: order, apps: apps));
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final c = context.color;
+    final point = order.location;
+    final launcher = sl<UrlLauncherService>();
+    void close() => Navigator.of(context).pop();
+    final address = order.fullAddress.isEmpty ? order.address : order.fullAddress;
+    final query = Uri.encodeComponent(address);
+
     return AppSheetBody(
-      title: s.whereOpenRoute,
-      subtitle: widget.order.address,
+      title: s.openRoute,
+      subtitle: address,
       children: [
-        for (final app in NavigatorApp.values)
+        if (point != null)
+          for (final app in apps)
+            SheetActionTile(
+              leading: _AppBadge(app: app),
+              title: app.label(s),
+              onTap: () async {
+                close();
+                if (!await app.open(point.latitude, point.longitude)) {
+                  await launcher.launchInBrowser(
+                    'https://www.google.com/maps/dir/?api=1&destination=${point.latitude},${point.longitude}&travelmode=driving',
+                  );
+                }
+              },
+            ),
+        // Android: tizimning "Qaysi ilovada ochish" oynasi (geo:).
+        if (point != null && Platform.isAndroid)
           SheetActionTile(
-            leading: _AppBadge(app: app),
-            title: app.label(s),
-            trailing: SheetTileTrailing.radio,
-            selected: app == _app,
-            onTap: () => setState(() => _app = app),
+            icon: context.appSvgs.map,
+            title: s.otherApp,
+            onTap: () {
+              close();
+              launcher.launchCustomUri(
+                Uri.parse('geo:${point.latitude},${point.longitude}?q=${point.latitude},${point.longitude}($query)'),
+                mode: LaunchMode.externalApplication,
+              );
+            },
           ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _remember = !_remember),
-          child: Row(
-            children: [
-              AppCheckbox(value: _remember, size: 22, onChanged: (v) => setState(() => _remember = v)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  s.rememberChoice,
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: c.textPrimary,
-                  ),
-                ),
-              ),
-            ],
+        // Ilova topilmasa yoki koordinata yo'q bo'lsa — brauzerda.
+        if (point == null || apps.isEmpty)
+          SheetActionTile(
+            icon: context.appSvgs.globe,
+            color: c.primary,
+            title: s.openInBrowser,
+            onTap: () {
+              close();
+              launcher.launchInBrowser(
+                point == null
+                    ? 'https://yandex.uz/maps/?text=$query'
+                    : 'https://www.google.com/maps/dir/?api=1&destination=${point.latitude},${point.longitude}&travelmode=driving',
+              );
+            },
           ),
-        ),
-        AppButton(
-          label: s.open,
-          icon: context.appSvgs.map,
-          height: 52,
-          expand: true,
-          onPressed: _open,
-        ),
+        AppButton.tonal(label: s.cancel, height: 52, expand: true, onPressed: close),
       ],
     );
   }
@@ -476,21 +483,23 @@ class _AppBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (text, color) = app.badge(context.color);
+    final (text, color) = app.badge;
     return Container(
       width: 40,
       height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontFamily: AppTextStyles.fontFamily,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: AppColors.cFFFFFF,
-        ),
-      ),
+      child: app == NavigatorApp.appleMaps
+          ? AppSvgIcon(context.appSvgs.map, size: 20, color: AppColors.cFFFFFF)
+          : Text(
+              text,
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: app == NavigatorApp.yandexMaps ? const Color(0xFF1F2937) : AppColors.cFFFFFF,
+              ),
+            ),
     );
   }
 }

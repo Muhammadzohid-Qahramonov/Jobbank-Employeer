@@ -58,6 +58,16 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     return ApiConst.imageUrl(url);
   }
 
+  /// Server ba'zan bir maydonda `0`, boshqasida haqiqiy qiymat qaytaradi —
+  /// birinchi musbat qiymat olinadi.
+  static double _firstPositive(List<dynamic> values) {
+    for (final v in values) {
+      final d = jsonDouble(v);
+      if (d > 0) return d;
+    }
+    return 0;
+  }
+
   /// `GET /provider/profile` → `profile` + `statistics`.
   static MasterProfileEntity _fromJson(Map<String, dynamic> data) {
     final profile = jsonMap(data['profile'] ?? data['user'] ?? data);
@@ -76,11 +86,29 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       experienceYears: years,
       about: jsonString(profile['description']),
       verified: jsonBool(profile['is_myid_verified']) || jsonBool(profile['is_verified']),
-      completedOrders: jsonInt(stats['completed_orders'] ?? profile['total_jobs']),
-      rating: jsonDouble(profile['rating'] ?? stats['average_rating']),
-      reviewsCount: jsonInt(stats['total_reviews']),
+      completedOrders: _firstPositive([stats['completed_orders'], profile['total_jobs']]).round(),
+      rating: _firstPositive([profile['rating'], stats['average_rating'], stats['rating']]),
+      reviewsCount: _firstPositive([stats['total_reviews'], profile['reviews_count']]).round(),
       avatarUrl: _avatar(profile['avatar']),
     );
+  }
+
+  /// `provider/profile` reytingni `0` qaytarsa (backend xatosi), sharhlar
+  /// statistikasidan olinadi (`GET /provider/reviews/summary`).
+  Future<MasterProfileEntity> _withRating(MasterProfileEntity profile) async {
+    if (profile.rating > 0) return profile;
+    try {
+      final response = await _dio.get(ApiConst.reviewsSummary);
+      final summary = ApiEnvelope.dataMap(response.data);
+      final average = jsonDouble(summary['average_rating']);
+      if (average <= 0) return profile;
+      return profile.copyWith(
+        rating: average,
+        reviewsCount: profile.reviewsCount > 0 ? profile.reviewsCount : jsonInt(summary['total_reviews']),
+      );
+    } catch (_) {
+      return profile;
+    }
   }
 
   @override
@@ -91,7 +119,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     }
     return dioGuard(() async {
       final response = await _dio.get(ApiConst.profile);
-      return _profile = _fromJson(ApiEnvelope.dataMap(response.data));
+      return _profile = await _withRating(_fromJson(ApiEnvelope.dataMap(response.data)));
     });
   }
 
@@ -125,7 +153,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       );
       try {
         final fresh = await _dio.get(ApiConst.profile);
-        return _profile = _fromJson(ApiEnvelope.dataMap(fresh.data));
+        return _profile = await _withRating(_fromJson(ApiEnvelope.dataMap(fresh.data)));
       } catch (_) {
         return _profile = local;
       }

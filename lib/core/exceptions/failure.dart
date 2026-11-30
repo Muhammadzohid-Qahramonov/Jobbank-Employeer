@@ -8,7 +8,12 @@ sealed class Failure {
 
 class ServerFailure extends Failure {
   final int? statusCode;
-  const ServerFailure(super.message, {this.statusCode});
+
+  /// Server xato kodi (`provider_busy`, …) va `data`.
+  final String? code;
+  final Map<String, dynamic> data;
+
+  const ServerFailure(super.message, {this.statusCode, this.code, this.data = const {}});
 }
 
 class NetworkFailure extends Failure {

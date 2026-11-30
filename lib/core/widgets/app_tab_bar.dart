@@ -85,27 +85,32 @@ class AppTabBar extends StatelessWidget implements PreferredSizeWidget {
           for (var i = 0; i < labels.length; i++) ...[
             if (i > 0) const SizedBox(width: 4),
             Expanded(
-              child: PressEffect(
-                scale: 0.96,
-                opacity: 1,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (i != selected) PressEffect.selection();
-                    onChanged?.call(i);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (i != selected) PressEffect.selection();
+                  onChanged?.call(i);
+                },
+                // Bosilganda tanlanmagan tab och ko'k fonga o'tadi.
+                child: PressEffect.builder(
+                  scale: 0.96,
+                  builder: (context, pressed) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: i == selected
                         ? _indicator(context)
-                        : const BoxDecoration(color: Colors.transparent),
+                        : BoxDecoration(
+                            color: pressed ? PressEffect.pressedColor(context) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
                     child: Text(
                       labels[i],
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: _style(context, i == selected),
+                      style: pressed && i != selected
+                          ? _style(context, false).copyWith(color: context.color.primary)
+                          : _style(context, i == selected),
                     ),
                   ),
                 ),

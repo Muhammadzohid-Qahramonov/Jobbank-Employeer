@@ -34,7 +34,9 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
       final response = await _dio.get(ApiConst.dashboard);
       final data = ApiEnvelope.dataMap(response.data);
       final sub = jsonMap(data['subscription']);
-      final active = sub.isNotEmpty && (sub['active'] == null || jsonBool(sub['active']));
+      final active = jsonMap(data['active_order']);
+      final activeId = jsonIntOrNull(active['id']);
+      final hasSubscription = sub.isNotEmpty && (sub['active'] == null || jsonBool(sub['active']));
       return DashboardEntity(
         online: jsonBool(data['in_line']),
         todayEarnings: jsonDouble(data['today_earnings']).round(),
@@ -42,7 +44,9 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
         rating: jsonDouble(data['rating']),
         // `subscription {active, plan_title, expires_at, days_left}` yoki `null`.
         subscriptionKnown: data.containsKey('subscription'),
-        subscription: active
+        unreadMessages: jsonInt(data['unread_messages']),
+        activeOrderNumber: jsonStringOrNull(active['number']) ?? (activeId == null ? null : 'JB-$activeId'),
+        subscription: hasSubscription
             ? SubscriptionInfo(
                 planTitle: jsonString(sub['plan_title']),
                 expiresAt: jsonDate(sub['expires_at'])?.toLocal(),

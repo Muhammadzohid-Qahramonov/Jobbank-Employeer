@@ -139,10 +139,11 @@ class _EarningsView extends StatelessWidget {
                           style: context.appTextTheme.headlineSmall.copyWith(fontSize: 17),
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => context.go(AppRoutes.orders),
-                        child: Text(s.all, style: context.appTextTheme.textNavigation.copyWith(fontSize: 13)),
-                      ),
+                      if (earnings.recent.isNotEmpty)
+                        GestureDetector(
+                          onTap: () => context.go(AppRoutes.orders),
+                          child: Text(s.all, style: context.appTextTheme.textNavigation.copyWith(fontSize: 13)),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -150,6 +151,34 @@ class _EarningsView extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                     child: Column(
                       children: [
+                        // Tushum yo'q — bo'sh holat (davrda bajarilgan buyurtma yo'q).
+                        if (earnings.recent.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 22),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: c.surfaceSecondary, shape: BoxShape.circle),
+                                  child: AppSvgIcon(context.appSvgs.wallet, size: 24, color: c.hint),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  s.noRecentIncomes,
+                                  textAlign: TextAlign.center,
+                                  style: context.appTextTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  s.noRecentIncomesHint,
+                                  textAlign: TextAlign.center,
+                                  style: context.appTextTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
                         for (final income in earnings.recent)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 10),

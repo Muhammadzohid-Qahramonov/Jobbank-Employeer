@@ -38,6 +38,15 @@ class OrdersRepositoryImpl implements OrdersRepository {
       safeCall(() => _remote.getChat(number));
 
   @override
-  Future<Either<Failure, ChatMessageEntity>> sendMessage(String number, String text) =>
-      safeCall(() => _remote.sendMessage(number, text));
+  Future<Either<Failure, ChatMessageEntity>> sendMessage(String number, String text, {String? clientId}) =>
+      safeCall(() => _remote.sendMessage(number, text, clientId: clientId));
+
+  @override
+  Future<Either<Failure, List<ChatThreadEntity>>> getChats() => safeCall(_remote.getChats);
+
+  @override
+  Future<Either<Failure, Unit>> deleteChat(String number) => safeCall(() async {
+        await _remote.deleteChat(number);
+        return unit;
+      });
 }

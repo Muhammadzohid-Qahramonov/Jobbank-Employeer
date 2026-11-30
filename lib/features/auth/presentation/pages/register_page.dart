@@ -270,7 +270,7 @@ class _MyIdConfirmed extends StatelessWidget {
     final rows = [
       (context.appSvgs.userRound, s.fullNameLabel, person.fullName),
       (context.appSvgs.cake, s.birthDate, person.birthDate),
-      (context.appSvgs.phoneLine, s.phoneNumber, person.phone),
+      (context.appSvgs.phoneLine, s.phoneNumber, PhoneUtils.display(person.phone)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

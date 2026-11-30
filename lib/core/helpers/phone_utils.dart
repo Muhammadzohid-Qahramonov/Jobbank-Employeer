@@ -20,6 +20,19 @@ abstract class PhoneUtils {
   /// "998901234567" — tezkor buyurtma SMS'i uchun (sayt shunday yuboradi).
   static String to998(String input) => '998${local9(input)}';
 
+  /// Ekranda ko'rsatish uchun: to'liq raqam — "+998 90 123 45 67",
+  /// yashirin raqam (`*` bilan, masalan "998901****67" yoki
+  /// "+998 (90) ***-**-21") — "+998 90 *** ** 21".
+  static String display(String input) {
+    final value = input.trim();
+    if (value.isEmpty) return value;
+    if (!value.contains('*')) return pretty(value);
+    final digits = digitsOnly(value);
+    final local = digits.startsWith('998') ? digits.substring(3) : digits;
+    if (local.length < 4) return value;
+    return '+998 ${local.substring(0, 2)} *** ** ${local.substring(local.length - 2)}';
+  }
+
   /// "+998 90 123 45 67" — ekranda ko'rsatish uchun.
   static String pretty(String input) {
     final d = local9(input);

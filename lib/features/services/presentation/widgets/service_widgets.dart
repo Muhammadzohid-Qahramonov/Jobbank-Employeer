@@ -28,8 +28,13 @@ abstract class ServicePhotos {
     double? height,
     BoxFit fit = BoxFit.cover,
   }) {
+    // Rasm ko'rsatiladigan o'lchamda dekodlanadi (to'liq o'lchamdagi rasm
+    // xotira va skrol tezligiga ta'sir qiladi).
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final w = width != null && width.isFinite ? width : MediaQuery.sizeOf(context).width;
     return Image(
-      image: provider(context, service, index),
+      image: ResizeImage.resizeIfNeeded((w * dpr).round(), null, provider(context, service, index)),
+      gaplessPlayback: true,
       width: width,
       height: height,
       fit: fit,

@@ -1121,4 +1121,45 @@ class AppStrings {
       ? _t('Obunangiz bugun tugaydi', 'Подписка заканчивается сегодня', 'Your subscription ends today')
       : _t('Obuna tugashiga $days kun qoldi', 'До окончания подписки осталось $days дн.',
           'Your subscription ends in $days days');
+
+  String get messageNotSent => _t('Xabar yuborilmadi', 'Сообщение не отправлено', 'Message not sent');
+  String get chats => _t('Xabarlar', 'Сообщения', 'Messages');
+  String get chatsSearchHint => _t("Mijoz ismi bo'yicha qidirish", 'Поиск по имени клиента', 'Search by client name');
+  String get chatOpensAfterAccept => _t(
+        'Chat buyurtma qabul qilingandan keyin ochiladi',
+        'Чат открывается после принятия заказа',
+        'Chat opens after the order is accepted',
+      );
+  String get noChats => _t("Hozircha suhbatlar yo'q", 'Пока нет переписок', 'No conversations yet');
+  String get youPrefix => _t('Siz', 'Вы', 'You');
+  String get photoMessage => _t('Rasm', 'Фото', 'Photo');
+  String get noRecentIncomes => _t("Hozircha tushumlar yo'q", 'Пока нет поступлений', 'No income yet');
+  String get noRecentIncomesHint => _t(
+        "Bajarilgan buyurtmalardan tushgan pul shu yerda ko'rinadi",
+        'Здесь появятся деньги за выполненные заказы',
+        'Money from completed orders will appear here',
+      );
+
+  String get sending => _t('Yuborilmoqda...', 'Отправляется...', 'Sending...');
+  String get appleMaps => _t('Apple Xaritalar', 'Apple Карты', 'Apple Maps');
+  String get otherApp => _t('Boshqa ilova', 'Другое приложение', 'Other app');
+  String get openInBrowser => _t('Brauzerda ochish', 'Открыть в браузере', 'Open in browser');
+
+  String get viewProfile => _t("Profilni ko'rish", 'Посмотреть профиль', 'View profile');
+  String get openChat => _t('Chatni ochish', 'Открыть чат', 'Open chat');
+  String get deleteChatTitle => _t("Suhbatni o'chirasizmi?", 'Удалить переписку?', 'Delete conversation?');
+  String deleteChatConfirm(String name) => _t(
+        "$name bilan suhbat ro'yxatdan olib tashlanadi. Mijoz yangi xabar yozsa, suhbat yana paydo bo'ladi.",
+        'Переписка с $name будет удалена из списка. Если клиент напишет снова, она появится.',
+        'The conversation with $name will be removed from the list. It will reappear if the client writes again.',
+      );
+  String get chatDeleted => _t("Suhbat o'chirildi", 'Переписка удалена', 'Conversation deleted');
+
+  String get finishCurrentOrderTitle =>
+      _t('Avval joriy buyurtmani yakunlang', 'Сначала завершите текущий заказ', 'Finish your current order first');
+  String get finishCurrentOrderText => _t(
+        "Bir vaqtda faqat bitta buyurtma bajarish mumkin. Joriy buyurtmani yakunlagach, yangilarini qabul qila olasiz.",
+        'Одновременно можно выполнять только один заказ. Завершите текущий, чтобы принимать новые.',
+        'You can only work on one order at a time. Finish the current one to accept new orders.',
+      );
 }

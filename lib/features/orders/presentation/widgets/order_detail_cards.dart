@@ -164,7 +164,7 @@ class OrderClientCard extends StatelessWidget {
                     Text(order.clientName, style: context.appTextTheme.titleMedium.copyWith(fontSize: 15)),
                     const SizedBox(height: 2),
                     Text(
-                      order.clientPhone,
+                      PhoneUtils.display(order.clientPhone),
                       style: context.appTextTheme.caption.copyWith(fontWeight: FontWeight.w500),
                     ),
                   ],

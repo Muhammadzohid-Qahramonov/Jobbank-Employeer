@@ -79,7 +79,21 @@ class ReviewsRemoteDataSourceImpl implements ReviewsRemoteDataSource {
       text: jsonString(json['comment']),
       date: jsonDate(json['created_at'])?.toLocal() ?? DateTime.now(),
       reply: jsonStringOrNull(json['reply']),
+      // `images: ["https://…/reviews/a.jpg"]` (yoki `{url}` obyektlari).
+      images: [
+        for (final item in jsonList(json['images'] ?? json['photos'] ?? json['media']))
+          if ((item is Map ? jsonStringOrNull(jsonMap(item)['url'] ?? jsonMap(item)['path']) : jsonStringOrNull(item))
+              case final url? when url.isNotEmpty)
+            ApiConst.imageUrl(url),
+      ],
+      clientAvatar: _avatar(user['avatar']),
     );
+  }
+
+  static String? _avatar(dynamic value) {
+    final url = jsonStringOrNull(value);
+    if (url == null || url.isEmpty || url.contains('ui-avatars.com')) return null;
+    return ApiConst.imageUrl(url);
   }
 
   /// Teg kaliti → emoji (`fast, quality, polite, cheap, recommend, master`).

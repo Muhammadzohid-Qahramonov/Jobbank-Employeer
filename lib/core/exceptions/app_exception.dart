@@ -9,7 +9,14 @@ sealed class AppException implements Exception {
 /// o'qib bo'lmaganda.
 class ServerException extends AppException {
   final int? statusCode;
-  const ServerException(super.message, {this.statusCode});
+
+  /// Server xato kodi (`code`, masalan `provider_busy`, `offer_expired`).
+  final String? code;
+
+  /// Xato javobidagi `data` (masalan `active_order`).
+  final Map<String, dynamic> data;
+
+  const ServerException(super.message, {this.statusCode, this.code, this.data = const {}});
 }
 
 /// Internet/ulanish muammosi (timeout, connection error).

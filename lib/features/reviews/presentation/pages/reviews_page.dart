@@ -30,8 +30,8 @@ class _ReviewsViewState extends State<_ReviewsView> {
     final bloc = context.read<ReviewsBloc>();
     final text = await ReplySheet.show(context, review);
     if (text == null) return;
+    // Javob darhol kartada "yuborilmoqda" holatida ko'rinadi.
     bloc.add(ReviewReplied(review.id, text));
-    if (mounted) AppToast.success(context, context.s.replySent);
   }
 
   @override
@@ -80,7 +80,11 @@ class _ReviewsViewState extends State<_ReviewsView> {
                   )
                 else
                   for (final review in reviews) ...[
-                    ReviewCard(review: review, onReply: () => _reply(review)),
+                    ReviewCard(
+                      review: review,
+                      onReply: () => _reply(review),
+                      onRetry: () => context.read<ReviewsBloc>().add(ReviewReplied(review.id, review.reply ?? '')),
+                    ),
                     const SizedBox(height: 14),
                   ],
               ],

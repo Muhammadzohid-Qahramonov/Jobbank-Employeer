@@ -21,6 +21,11 @@ abstract class OrderActions {
     final ctx = context.mounted ? context : rootNavigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
     if (state.byNumber(order.number)?.status != OrderStatus.assigned) {
+      // `409 provider_busy` — usta bir vaqtda faqat bitta faol buyurtma oladi.
+      if (state.failure is ServerFailure && (state.failure! as ServerFailure).code == 'provider_busy') {
+        await _showBusy(ctx, state.error, state.busyActiveOrder);
+        return;
+      }
       AppToast.error(ctx, state.error ?? ctx.s.errorGeneric);
       return;
     }
@@ -33,6 +38,25 @@ abstract class OrderActions {
       replace ? router.pushReplacement(path) : router.push(path);
     } else if (replace && router.canPop()) {
       router.pop();
+    }
+  }
+
+  /// "Avval joriy buyurtmani yakunlang" — faol buyurtmani ochish taklifi bilan.
+  static Future<void> _showBusy(BuildContext context, String? message, String? activeNumber) async {
+    final s = context.s;
+    final active = context.read<OrdersBloc>().state.active;
+    final number = activeNumber ?? (active.isEmpty ? null : active.first.number);
+    final open = await AppDialog.confirm(
+      context,
+      icon: context.appSvgs.timeCircle,
+      tone: DialogTone.warning,
+      title: s.finishCurrentOrderTitle,
+      message: message ?? s.finishCurrentOrderText,
+      confirmLabel: number == null ? s.understood : s.openOrder,
+      cancelLabel: number == null ? null : s.close,
+    );
+    if (open && number != null && context.mounted) {
+      GoRouter.of(context).push(AppRoutes.orderDetailPath(number));
     }
   }
 
@@ -106,13 +130,9 @@ abstract class OrderActions {
     await sl<UrlLauncherService>().makePhoneCall(order.clientPhone.replaceAll(' ', ''));
   }
 
-  /// Yo'nalishni ochish: navigator tanlash oynasi (E10.6). "Tanlovni eslab
-  /// qolish" belgilangan bo'lsa, keyingi safar to'g'ridan-to'g'ri ochiladi.
-  static Future<void> openRoute(BuildContext context, OrderEntity order) async {
-    final app = NavigatorApp.saved ?? await NavigatorSheet.show(context, order);
-    if (app == null) return;
-    await app.open(order);
-  }
+  /// Yo'nalishni ochish: telefondagi xarita ilovalari ro'yxati (Telegram kabi).
+  static Future<void> openRoute(BuildContext context, OrderEntity order) =>
+      NavigatorSheet.show(context, order);
 
   /// Manzilni buferga nusxalash.
   static Future<void> copyAddress(BuildContext context, OrderEntity order) async {

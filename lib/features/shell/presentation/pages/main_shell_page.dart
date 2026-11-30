@@ -97,6 +97,8 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
     if (force || _due(_lastNotificationsAt, _notificationsEvery)) {
       _lastNotificationsAt = now;
       context.read<NotificationsBloc>().add(const NotificationsStarted(silent: true));
+      // O'qilmagan xabarlar va faol buyurtma (`provider/dashboard`).
+      if (!force) context.read<HomeBloc>().add(const HomeStarted(silent: true));
     }
     _reportLocation(online);
   }

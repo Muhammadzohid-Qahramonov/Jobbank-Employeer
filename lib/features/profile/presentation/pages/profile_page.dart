@@ -419,10 +419,9 @@ class _GradientCard extends StatelessWidget {
             Positioned(
               right: -22,
               bottom: -18,
-              child: Opacity(
-                opacity: 0.16,
-                child: AppSvgIcon(icon, size: 88, color: white),
-              ),
+              // `Opacity` o'rniga rang shaffofligi — har kadrda alohida qatlam
+              // (saveLayer) yaratilmaydi.
+              child: AppSvgIcon(icon, size: 88, color: white.withValues(alpha: 0.16)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),

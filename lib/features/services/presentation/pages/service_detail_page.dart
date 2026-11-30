@@ -517,6 +517,10 @@ class _ReviewCard extends StatelessWidget {
               ),
             ),
           ],
+          if (review.images.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ReviewImages(urls: review.images, size: 56),
+          ],
         ],
       ),
     );

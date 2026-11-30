@@ -247,7 +247,11 @@ class _StatsBox extends StatelessWidget {
           divider(),
           _Stat(
             icon: context.appSvgs.starLine,
-            value: dashboard.rating.toStringAsFixed(1),
+            // Dashboard `rating` 0 kelsa — profil (sharhlar statistikasi) reytingi.
+            value: (dashboard.rating > 0
+                    ? dashboard.rating
+                    : context.select<ProfileBloc, double>((b) => b.state.profile.rating))
+                .toStringAsFixed(1),
             label: s.rating,
           ),
         ],

@@ -29,17 +29,32 @@ class ReviewsBloc extends Bloc<ReviewsEvent, ReviewsState> {
   }
 
 
+  /// Javob darhol "yuborilmoqda" holatida ko'rinadi; xato bo'lsa —
+  /// "yuborilmadi" va xato matni (chatdagi kabi).
   Future<void> _onReplied(ReviewReplied event, Emitter<ReviewsState> emit) async {
     final summary = state.summary;
     if (summary == null) return;
+    final index = summary.reviews.indexWhere((r) => r.id == event.reviewId);
+    if (index < 0) return;
+    final previous = summary.reviews[index];
+    _put(previous.copyWith(reply: event.text, replyStatus: ReplyStatus.sending), emit);
     final result = await _reply(ReplyReviewParams(reviewId: event.reviewId, text: event.text));
     result.fold(
-      (failure) => emit(state.copyWith(error: failure.message)),
-      (review) => emit(state.copyWith(
-        summary: summary.copyWith(reviews: [
-          for (final r in summary.reviews) r.id == review.id ? review : r,
-        ]),
-      )),
+      (failure) => _put(
+        previous.copyWith(reply: event.text, replyStatus: ReplyStatus.failed, replyError: failure.message),
+        emit,
+      ),
+      (review) => _put(previous.copyWith(reply: review.reply ?? event.text, replyStatus: ReplyStatus.sent), emit),
     );
+  }
+
+  void _put(ReviewEntity review, Emitter<ReviewsState> emit) {
+    final summary = state.summary;
+    if (summary == null) return;
+    emit(state.copyWith(
+      summary: summary.copyWith(reviews: [
+        for (final r in summary.reviews) r.id == review.id ? review : r,
+      ]),
+    ));
   }
 }

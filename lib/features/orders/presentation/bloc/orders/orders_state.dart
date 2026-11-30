@@ -8,12 +8,25 @@ class OrdersState extends Equatable {
   final String? busyNumber;
   final String? error;
 
+  /// Oxirgi amal xatosi (kod va `data` bilan, masalan `provider_busy`).
+  final Failure? failure;
+
   const OrdersState({
     this.status = RequestStatus.initial,
     this.orders = const [],
     this.busyNumber,
     this.error,
+    this.failure,
   });
+
+  /// Usta band: tugallanmagan buyurtmasi bor (`409 provider_busy`).
+  String? get busyActiveOrder {
+    final f = failure;
+    if (f is! ServerFailure || f.code != 'provider_busy') return null;
+    final active = jsonMap(f.data['active_order']);
+    final id = jsonIntOrNull(active['id']);
+    return jsonStringOrNull(active['number']) ?? (id == null ? null : 'JB-$id');
+  }
 
   /// Yangi so'rovlar (tezkorlari birinchi).
   List<OrderEntity> get newRequests {
@@ -46,6 +59,7 @@ class OrdersState extends Equatable {
     List<OrderEntity>? orders,
     String? busyNumber,
     String? error,
+    Failure? failure,
   }) {
     return OrdersState(
       status: status ?? this.status,
@@ -53,9 +67,10 @@ class OrdersState extends Equatable {
       // Har bir yangi holatda amal tugagan hisoblanadi.
       busyNumber: busyNumber,
       error: error,
+      failure: failure,
     );
   }
 
   @override
-  List<Object?> get props => [status, orders, busyNumber, error];
+  List<Object?> get props => [status, orders, busyNumber, error, failure];
 }

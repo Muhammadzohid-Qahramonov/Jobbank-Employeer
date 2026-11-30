@@ -99,10 +99,14 @@ class SendChatMessageParams extends Equatable {
   final String number;
   final String text;
 
-  const SendChatMessageParams({required this.number, required this.text});
+  /// Ilova yaratgan vaqtinchalik ID (`client_id`) — qayta yuborishda takror
+  /// xabar yaratilmasligi uchun.
+  final String? clientId;
+
+  const SendChatMessageParams({required this.number, required this.text, this.clientId});
 
   @override
-  List<Object?> get props => [number, text];
+  List<Object?> get props => [number, text, clientId];
 }
 
 @lazySingleton
@@ -113,5 +117,5 @@ class SendChatMessageUseCase extends BaseUseCase<ChatMessageEntity, SendChatMess
 
   @override
   Future<Either<Failure, ChatMessageEntity>> call(SendChatMessageParams params) =>
-      _repository.sendMessage(params.number, params.text);
+      _repository.sendMessage(params.number, params.text, clientId: params.clientId);
 }

@@ -25,6 +25,9 @@ abstract class AppRoutes {
   static const String orderDone = "/order/:number/done";
   static String orderDonePath(String number) => "/order/$number/done";
   static const String orderChat = "/order/:number/chat";
+
+  /// Mijozlar bilan suhbatlar ro'yxati.
+  static const String chats = "/chats";
   static String orderChatPath(String number) => "/order/$number/chat";
 
   // ==================== PROFIL BO'LIMLARI ====================

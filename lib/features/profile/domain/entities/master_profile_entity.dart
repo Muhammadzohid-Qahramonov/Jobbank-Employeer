@@ -60,6 +60,8 @@ class MasterProfileEntity extends Equatable {
     String? about,
     String? avatarUrl,
     bool clearAvatar = false,
+    double? rating,
+    int? reviewsCount,
   }) {
     return MasterProfileEntity(
       fullName: fullName ?? this.fullName,
@@ -70,8 +72,8 @@ class MasterProfileEntity extends Equatable {
       about: about ?? this.about,
       verified: verified,
       completedOrders: completedOrders,
-      rating: rating,
-      reviewsCount: reviewsCount,
+      rating: rating ?? this.rating,
+      reviewsCount: reviewsCount ?? this.reviewsCount,
       avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
     );
   }

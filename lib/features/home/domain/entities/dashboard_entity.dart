@@ -20,6 +20,13 @@ class DashboardEntity extends Equatable {
   /// Obuna ma'lumoti dashboard javobida bormi (statik rejim / eski server — yo'q).
   final bool subscriptionKnown;
 
+  /// Chatdagi o'qilmagan xabarlar jami (`unread_messages`).
+  final int unreadMessages;
+
+  /// Tugallanmagan buyurtma raqami (`active_order.number`) — bo'lsa, usta
+  /// yangi buyurtma ololmaydi.
+  final String? activeOrderNumber;
+
   const DashboardEntity({
     this.online = false,
     this.todayEarnings = 0,
@@ -27,6 +34,8 @@ class DashboardEntity extends Equatable {
     this.rating = 0,
     this.subscription,
     this.subscriptionKnown = false,
+    this.unreadMessages = 0,
+    this.activeOrderNumber,
   });
 
   DashboardEntity copyWith({bool? online}) => DashboardEntity(
@@ -36,10 +45,13 @@ class DashboardEntity extends Equatable {
         rating: rating,
         subscription: subscription,
         subscriptionKnown: subscriptionKnown,
+        unreadMessages: unreadMessages,
+        activeOrderNumber: activeOrderNumber,
       );
 
   @override
-  List<Object?> get props => [online, todayEarnings, todayJobs, rating, subscription, subscriptionKnown];
+  List<Object?> get props =>
+      [online, todayEarnings, todayJobs, rating, subscription, subscriptionKnown, unreadMessages, activeOrderNumber];
 }
 
 /// Ustaning faol obunasi.

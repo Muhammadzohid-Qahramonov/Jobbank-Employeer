@@ -10,11 +10,14 @@ AppException mapDioError(DioException e) {
     case DioExceptionType.connectionError:
       return const NetworkException();
     default:
+      final body = jsonMap(e.response?.data);
       return ServerException(
         _extractMessage(e.response?.data) ??
             e.message ??
             "Server bilan bog'lanishda xatolik",
         statusCode: e.response?.statusCode,
+        code: jsonStringOrNull(body['code']),
+        data: jsonMap(body['data']),
       );
   }
 }
