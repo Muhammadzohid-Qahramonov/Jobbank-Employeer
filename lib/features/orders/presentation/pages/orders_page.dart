@@ -65,23 +65,23 @@ class _OrdersPageState extends State<OrdersPage> {
         ),
         actions: [
           // Suhbatlar ro'yxati (mijozlar bilan chatlar).
-          Builder(
-            builder: (context) {
-              // O'qilmagan xabarlar soni (`dashboard.unread_messages`).
-              final unread = context.select<HomeBloc, int>((b) => b.state.dashboard.unreadMessages);
-              return IconButton(
-                tooltip: s.chats,
-                icon: Badge(
-                  isLabelVisible: unread > 0,
-                  label: Text(unread > 99 ? '99+' : '$unread'),
-                  child: AppSvgIcon(context.appSvgs.chat),
-                ),
-                onPressed: () async {
-                  await context.push(AppRoutes.chats);
-                  if (context.mounted) context.read<HomeBloc>().add(const HomeStarted(silent: true));
-                },
-              );
-            },
+          // Chatdagi o'qilmagan xabarlar (Xabarlar ro'yxatidagi
+          // `unread_count` lar yig'indisi) — ChatUnreadBloc.
+          BlocSelector<ChatUnreadBloc, ChatUnreadState, int>(
+            selector: (state) => state.total,
+            builder: (context, unread) => IconButton(
+              tooltip: s.chats,
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 99 ? '99+' : '$unread'),
+                child: AppSvgIcon(context.appSvgs.chat),
+              ),
+              onPressed: () async {
+                final bloc = context.read<ChatUnreadBloc>();
+                await context.push(AppRoutes.chats);
+                bloc.add(const ChatUnreadRefreshed());
+              },
+            ),
           ),
           const SizedBox(width: 4),
         ],

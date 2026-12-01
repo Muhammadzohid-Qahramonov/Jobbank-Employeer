@@ -1,23 +1,40 @@
+import 'dart:async';
+
 import '../../../../../src.dart';
 
 part 'chat_event.dart';
 part 'chat_state.dart';
 
 /// Mijoz bilan chat (dizayn E3.8). Har bir chat sahifasi uchun alohida.
+///
+/// Real vaqt: `private-order.{id}` → `message.sent`, `messages.read` va
+/// Pusher qayta ulanganda — xabarlar serverdan jim qayta olinadi.
+/// Davriy so'rov yo'q.
 @injectable
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
   final GetOrderChatUseCase _getChat;
   final SendChatMessageUseCase _send;
+  final WatchChatUseCase _watchChat;
+  final WatchRealtimeReconnectUseCase _watchReconnect;
 
-  ChatBloc(this._getChat, this._send) : super(const ChatState()) {
+  ChatBloc(this._getChat, this._send, this._watchChat, this._watchReconnect) : super(const ChatState()) {
     on<ChatOpened>(_onOpened);
     on<ChatMessageSent>(_onSent);
     on<ChatMessageRetried>(_onRetried);
     on<ChatRefreshed>(_onRefreshed);
   }
 
+  StreamSubscription<String>? _live;
+  StreamSubscription<void>? _reconnect;
+
   Future<void> _onOpened(ChatOpened event, Emitter<ChatState> emit) async {
     emit(state.copyWith(number: event.number, status: RequestStatus.loading));
+    if (!StaticMode.enabled) {
+      await _live?.cancel();
+      await _reconnect?.cancel();
+      _live = _watchChat(event.number).listen((_) => _refresh(), onError: (_) {});
+      _reconnect = _watchReconnect().listen((_) => _refresh());
+    }
     final result = await _getChat(event.number);
     result.fold(
       (failure) => emit(state.copyWith(status: RequestStatus.failure, error: failure.message)),
@@ -91,5 +108,16 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         ...pending,
       ]));
     });
+  }
+
+  void _refresh() {
+    if (!isClosed) add(const ChatRefreshed());
+  }
+
+  @override
+  Future<void> close() async {
+    await _live?.cancel();
+    await _reconnect?.cancel();
+    return super.close();
   }
 }

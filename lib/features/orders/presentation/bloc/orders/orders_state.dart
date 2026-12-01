@@ -11,12 +11,16 @@ class OrdersState extends Equatable {
   /// Oxirgi amal xatosi (kod va `data` bilan, masalan `provider_busy`).
   final Failure? failure;
 
+  /// Real vaqt hodisasi kelgan sari oshadi (bosh sahifa shunga qarab yangilanadi).
+  final int liveVersion;
+
   const OrdersState({
     this.status = RequestStatus.initial,
     this.orders = const [],
     this.busyNumber,
     this.error,
     this.failure,
+    this.liveVersion = 0,
   });
 
   /// Usta band: tugallanmagan buyurtmasi bor (`409 provider_busy`).
@@ -68,9 +72,10 @@ class OrdersState extends Equatable {
       busyNumber: busyNumber,
       error: error,
       failure: failure,
+      liveVersion: liveVersion,
     );
   }
 
   @override
-  List<Object?> get props => [status, orders, busyNumber, error, failure];
+  List<Object?> get props => [status, orders, busyNumber, error, failure, liveVersion];
 }

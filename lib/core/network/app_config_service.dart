@@ -11,6 +11,12 @@ class AppConfig {
   final String supportTelegram;
   final String? supportEmail;
 
+  /// Real vaqt (Pusher): `realtime {key, cluster, auth_endpoint, force_tls}`.
+  final String? realtimeKey;
+  final String? realtimeCluster;
+  final String? realtimeAuthEndpoint;
+  final bool realtimeForceTls;
+
   const AppConfig({
     this.latestVersion = AppConstants.appVersion,
     this.minVersion = AppConstants.appVersion,
@@ -18,7 +24,14 @@ class AppConfig {
     this.supportPhone = AppConstants.supportPhone,
     this.supportTelegram = AppConstants.supportTelegram,
     this.supportEmail,
+    this.realtimeKey,
+    this.realtimeCluster,
+    this.realtimeAuthEndpoint,
+    this.realtimeForceTls = true,
   });
+
+  /// Pusher sozlamalari to'liqmi.
+  bool get hasRealtime => realtimeKey != null && realtimeCluster != null && realtimeAuthEndpoint != null;
 
   /// Joriy versiya [minVersion] dan past — yangilash majburiy.
   bool get forceUpdate => compareVersions(AppConstants.appVersion, minVersion) < 0;
@@ -57,6 +70,11 @@ class AppConfigService {
       // Aloqa: `support {phone, telegram, email}` yoki yuqori darajadagi
       // `support_phone`, `telegram`, `support_email`.
       final support = jsonMap(data['support']);
+      final realtime = jsonMap(data['realtime']);
+      String? rt(String key) {
+        final value = jsonStringOrNull(realtime[key])?.trim();
+        return value == null || value.isEmpty ? null : value;
+      }
       final telegram = (jsonStringOrNull(support['telegram']) ?? jsonStringOrNull(data['telegram']))?.replaceAll('@', '');
       return _cached = AppConfig(
         latestVersion: jsonStringOrNull(app['latest_version']) ?? AppConstants.appVersion,
@@ -65,6 +83,10 @@ class AppConfigService {
         supportPhone: jsonStringOrNull(support['phone']) ?? jsonStringOrNull(data['support_phone']) ?? AppConstants.supportPhone,
         supportTelegram: telegram ?? AppConstants.supportTelegram,
         supportEmail: jsonStringOrNull(support['email']) ?? jsonStringOrNull(data['support_email']),
+        realtimeKey: rt('key'),
+        realtimeCluster: rt('cluster'),
+        realtimeAuthEndpoint: rt('auth_endpoint'),
+        realtimeForceTls: realtime['force_tls'] != false,
       );
     } catch (_) {
       return current;

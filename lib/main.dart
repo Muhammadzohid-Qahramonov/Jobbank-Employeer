@@ -3,6 +3,8 @@ import 'src.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await configureDependencies();
+  // Liquid Glass tab bar shaderlarini oldindan yuklash (mijoz ilovasidagi kabi).
+  await UstaBottomNav.precache();
   runApp(const MainApp());
 }
 
@@ -31,6 +33,8 @@ class MainApp extends StatelessWidget {
         BlocProvider(create: (_) => _start(sl<WorkSettingsBloc>(), const WorkSettingsStarted())),
         BlocProvider(create: (_) => _start(sl<MyServicesBloc>(), const MyServicesStarted())),
         BlocProvider(create: (_) => _start(sl<NotificationsBloc>(), const NotificationsStarted())),
+        // Chatdagi o'qilmagan xabarlar (AppBar va pastki menyu belgisi).
+        BlocProvider(create: (_) => sl<ChatUnreadBloc>()),
       ],
       // Maxsus toastlar (AppToast) uchun.
       child: ToastificationWrapper(

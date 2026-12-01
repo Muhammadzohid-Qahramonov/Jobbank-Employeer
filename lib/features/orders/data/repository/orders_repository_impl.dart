@@ -42,11 +42,32 @@ class OrdersRepositoryImpl implements OrdersRepository {
       safeCall(() => _remote.sendMessage(number, text, clientId: clientId));
 
   @override
-  Future<Either<Failure, List<ChatThreadEntity>>> getChats() => safeCall(_remote.getChats);
+  /// "O'chirilgan" suhbatlar ([HiddenChats]) — yangi xabar kelguncha
+  /// ro'yxatga ham, o'qilmaganlar soniga ham kirmaydi.
+  Future<Either<Failure, List<ChatThreadEntity>>> getChats() => safeCall(() async {
+        final threads = await _remote.getChats();
+        final hidden = HiddenChats.load();
+        return [for (final t in threads) if (!hidden.hides(t)) t];
+      });
 
   @override
-  Future<Either<Failure, Unit>> deleteChat(String number) => safeCall(() async {
-        await _remote.deleteChat(number);
+  Stream<String> watchChat(String number) => _remote.watchChat(number);
+
+  @override
+  Stream<String> watchChats(Iterable<String> numbers) => _remote.watchChats(numbers);
+
+  @override
+  Stream<String> watchOrders() => _remote.watchOrders();
+
+  @override
+  Stream<void> watchReconnected() => _remote.watchReconnected();
+
+  @override
+  /// `DELETE /user/chats/{order_id}` + lokal belgi (server javobi kechiksa
+  /// ham ro'yxatda qayta chiqmasligi uchun).
+  Future<Either<Failure, Unit>> deleteChat(ChatThreadEntity thread) => safeCall(() async {
+        await _remote.deleteChat(thread.orderNumber);
+        await HiddenChats.hide(thread);
         return unit;
       });
 }

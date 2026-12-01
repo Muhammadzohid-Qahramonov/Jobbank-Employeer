@@ -24,6 +24,23 @@ abstract interface class OrdersRemoteDataSource {
 
   /// `DELETE /user/chats/{order_id}` — yangi xabar kelguncha yashiriladi.
   Future<void> deleteChat(String number);
+
+  /// Real vaqt: `private-order.{id}` → `message.sent`, `messages.read`
+  /// (mijoz o'qigani). Hodisa nomi qaytadi — ekran ro'yxatni qayta oladi.
+  Stream<String> watchChat(String number);
+
+  /// Suhbatlar ro'yxati uchun: `private-user.{id}` → `chat.updated`,
+  /// `message.sent` va [numbers] suhbatlarining `private-order.{id}` →
+  /// `message.sent`, `messages.read`.
+  Stream<String> watchChats(Iterable<String> numbers);
+
+  /// Buyurtmalar: `private-provider.{user_id}` → `order.offered`,
+  /// `order.taken`, `order.updated`.
+  Stream<String> watchOrders();
+
+  /// Pusher uzilib qayta ulandi — o'tkazib yuborilgan hodisalar o'rniga
+  /// ma'lumot bir marta qayta olinadi.
+  Stream<void> watchReconnected();
 }
 
 /// Buyurtmalar (E2.1, E2.3, E3.1–E3.8) — mobil API:
@@ -48,8 +65,28 @@ abstract interface class OrdersRemoteDataSource {
 @LazySingleton(as: OrdersRemoteDataSource)
 class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
   final Dio _dio;
+  final RealtimeClient _realtime;
 
-  OrdersRemoteDataSourceImpl(this._dio);
+  OrdersRemoteDataSourceImpl(this._dio, this._realtime);
+
+  /// Mijoz o'qigan oxirgi xabar ID si (buyurtma raqami bo'yicha): chat
+  /// ochilganda (`is_read`) va `messages.read` hodisasidan. Ro'yxatdagi ✓✓
+  /// shundan ham olinadi — `last_message.is_read` kechiksa ham to'g'ri.
+  final Map<String, int> _readUpTo = {};
+
+  /// Usta chatda ko'rgan oxirgi xabar ID si (buyurtma raqami bo'yicha).
+  /// `GET /user/chats` dagi `unread_count` o'qishdan keyin ham bir muddat
+  /// eski bo'lib kelsa — oxirgi xabar shu ID dan katta bo'lmaguncha 0.
+  final Map<String, int> _seenUpTo = {};
+
+  /// Ko'rilgan oxirgi xabar vaqti (server vaqti) — ID raqam bo'lmasa zaxira.
+  final Map<String, DateTime> _seenAt = {};
+
+  /// Suhbatdagi mijoz (`peer.id`) — `messages.read` ni kim o'qiganini bilish uchun.
+  final Map<String, int> _peerOf = {};
+
+  /// Ustaning `users.id` si (`private-user.{id}` kanali uchun).
+  int? _myUserId;
 
   /// Statik rejimda o'zgarishlar sessiya davomida saqlanadi; API rejimida —
   /// oxirgi yuklangan ro'yxat (tezkor/oddiy buyurtmani ajratish uchun).
@@ -423,10 +460,38 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     final id = idOf(number);
     return dioGuard(() async {
       final response = await _dio.get(ApiConst.orderMessages(id), queryParameters: {'per_page': 100, 'page': 1});
-      final messages = [
-        for (final json in ApiEnvelope.list(response.data, 'messages')) _message(json),
-      ]..sort((a, b) => a.time.compareTo(b.time));
-      _dio.post(ApiConst.orderMessagesRead(id)).ignore();
+      final raw = ApiEnvelope.list(response.data, 'messages');
+      var maxId = _seenUpTo[number] ?? -1;
+      var maxAt = _seenAt[number];
+      var fromPeer = false;
+      for (final json in raw) {
+        final messageId = jsonIntOrNull(json['id']);
+        if (messageId != null && messageId > maxId) maxId = messageId;
+        final at = jsonDate(json['created_at'])?.toUtc();
+        if (at != null && (maxAt == null || at.isAfter(maxAt))) maxAt = at;
+        if (!jsonBool(json['is_mine'])) {
+          fromPeer = true;
+          continue;
+        }
+        // O'z xabarimiz — `sender_id` bizning `users.id`.
+        _myUserId ??= jsonIntOrNull(json['sender_id']);
+        if (messageId != null && (jsonBool(json['is_read']) || json['read_at'] != null)) {
+          _markRead(number, messageId);
+        }
+      }
+      if (maxId >= 0) _seenUpTo[number] = maxId;
+      if (maxAt != null) _seenAt[number] = maxAt;
+      final messages = [for (final json in raw) _message(json)]..sort((a, b) => a.time.compareTo(b.time));
+      // "O'qildi" javobi kutiladi (avval fonda yuborilardi): keyingi
+      // `GET /user/chats` da `unread_count` allaqachon 0 bo'ladi.
+      if (fromPeer) {
+        try {
+          final read = await _dio.post(ApiConst.orderMessagesRead(id));
+          if (kDebugMode) debugPrint('[chat-unread] $number o\'qildi: ${read.statusCode} ${read.data}');
+        } catch (e) {
+          if (kDebugMode) debugPrint('[chat-unread] $number o\'qildi XATO: $e');
+        }
+      }
       return messages;
     });
   }
@@ -497,7 +562,7 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     return ApiConst.imageUrl(url);
   }
 
-  static ChatThreadEntity _thread(Map<String, dynamic> json) {
+  ChatThreadEntity _thread(Map<String, dynamic> json) {
     final order = jsonMap(json['order']);
     final orderId = jsonInt(json['order_id'] ?? order['id']);
     final peer = jsonMap(json['peer'] ?? json['user'] ?? json['client']);
@@ -505,8 +570,22 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     final service = jsonMap(json['service'] ?? order['service']);
     final files = jsonList(last['files']);
     final text = jsonString(last['text']);
+    final number = jsonStringOrNull(order['number']) ?? 'JB-$orderId';
+    final peerId = jsonIntOrNull(peer['id']);
+    if (peerId != null) _peerOf[number] = peerId;
+    final lastId = jsonIntOrNull(last['id']);
+    final lastAt = jsonDate(last['created_at'] ?? json['updated_at']);
+    final seenAt = _seenAt[number];
+    // Chatda ko'rilgan xabargacha — o'qilgan (server soni kechiksa ham).
+    final seen = (lastId != null && (_seenUpTo[number] ?? -1) >= lastId) ||
+        (seenAt != null && lastAt != null && !lastAt.toUtc().isAfter(seenAt));
+    final serverUnread = jsonInt(json['unread_count']);
+    if (kDebugMode && serverUnread > 0) {
+      debugPrint('[chat-unread] $number: server unread_count=$serverUnread, last_message.id=${last['id']}, '
+          'ko\'rilgan=${_seenUpTo[number]} / $seenAt → ${seen ? 0 : serverUnread}');
+    }
     return ChatThreadEntity(
-      orderNumber: jsonStringOrNull(order['number']) ?? 'JB-$orderId',
+      orderNumber: number,
       clientName: jsonStringOrNull(peer['full_name']) ?? jsonStringOrNull(peer['name']) ?? 'Mijoz',
       clientAvatar: _avatar(peer['avatar']),
       clientId: jsonIntOrNull(peer['id']),
@@ -514,10 +593,97 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
       lastMessage: text,
       lastHasMedia: text.isEmpty && files.isNotEmpty,
       lastFromMe: jsonBool(last['is_mine']),
-      lastRead: jsonBool(last['is_read']) || last['read_at'] != null,
+      lastRead: jsonBool(last['is_read']) ||
+          last['read_at'] != null ||
+          (lastId != null && (_readUpTo[number] ?? -1) >= lastId),
       lastAt: jsonDate(last['created_at'] ?? json['updated_at'])?.toLocal() ?? DateTime.now(),
-      unread: jsonInt(json['unread_count']),
+      unread: seen ? 0 : serverUnread,
     );
+  }
+
+  void _markRead(String number, int messageId) {
+    final current = _readUpTo[number];
+    if (current == null || messageId > current) _readUpTo[number] = messageId;
+  }
+
+  /// `messages.read {order_id, reader_id, read_at, last_read_message_id}` —
+  /// mijoz o'qigan bo'lsa belgilaydi va `true` qaytaradi (o'zimiz o'qiganimiz
+  /// — `false`).
+  bool _onRead(String number, Map<String, dynamic> data) {
+    final reader = jsonIntOrNull(data['reader_id']);
+    final peer = _peerOf[number];
+    final me = _myUserId;
+    final byPeer = peer != null && reader != null
+        ? reader == peer
+        : me != null && reader != null && reader != me;
+    if (!byPeer) return false;
+    final last = jsonIntOrNull(data['last_read_message_id']);
+    if (last != null) _markRead(number, last);
+    return true;
+  }
+
+  Stream<String> _orderEvents(String number) {
+    final id = int.tryParse(number.replaceAll(RegExp(r'\D'), ''));
+    if (id == null) return const Stream.empty();
+    return _realtime
+        .privateEvents('private-order.$id', const ['message.sent', 'messages.read'])
+        .where((e) => e.event != 'messages.read' || _onRead(number, e.data))
+        .map((e) => e.event);
+  }
+
+  @override
+  Stream<String> watchChat(String number) {
+    if (StaticMode.enabled) return const Stream.empty();
+    return _orderEvents(number);
+  }
+
+  @override
+  Stream<String> watchChats(Iterable<String> numbers) {
+    if (StaticMode.enabled) return const Stream.empty();
+    final user = Stream.fromFuture(_myId()).asyncExpand(
+      (me) => me == null
+          ? const Stream<String>.empty()
+          : _realtime
+              .privateEvents('private-user.$me', const ['chat.updated', 'message.sent'])
+              .map((e) => e.event),
+    );
+    return MergeStream([user, for (final number in numbers) _orderEvents(number)]);
+  }
+
+  @override
+  Stream<void> watchReconnected() => StaticMode.enabled ? const Stream.empty() : _realtime.reconnected;
+
+  @override
+  Stream<String> watchOrders() {
+    if (StaticMode.enabled) return const Stream.empty();
+    return Stream.fromFuture(_myId()).asyncExpand(
+      (me) => me == null
+          ? const Stream<String>.empty()
+          : _realtime
+              .privateEvents('private-provider.$me', const ['order.offered', 'order.taken', 'order.updated'])
+              .map((e) => e.event),
+    );
+  }
+
+  /// Ustaning `users.id` si: `websocket/config` (`channels.provider`), chat
+  /// xabarlaridagi `sender_id` (o'zimizniki) yoki `GET /provider/profile`.
+  Future<int?> _myId() async {
+    final known = _myUserId;
+    if (known != null) return known;
+    final fromConfig = await _realtime.myUserId();
+    if (fromConfig != null) return _myUserId = fromConfig;
+    try {
+      final response = await _dio.get(ApiConst.profile);
+      final data = ApiEnvelope.dataMap(response.data);
+      final user = jsonMap(data['user']);
+      final profile = jsonMap(data['profile'] ?? data['user'] ?? data);
+      return _myUserId ??= jsonIntOrNull(user['id']) ??
+          jsonIntOrNull(profile['user_id']) ??
+          jsonIntOrNull(data['user_id']) ??
+          jsonIntOrNull(profile['id']);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

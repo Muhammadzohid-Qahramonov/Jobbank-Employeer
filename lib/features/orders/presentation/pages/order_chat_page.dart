@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import '../../../../src.dart';
 
 /// Mijoz bilan chat (dizayn E3.8).
@@ -35,9 +33,10 @@ class _ChatViewState extends State<_ChatView> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
-  /// Chat ochiq paytda yangi xabarlarni tekshirish (real-vaqt ulanguncha).
-  static const Duration _refreshEvery = Duration(seconds: 8);
-  Timer? _timer;
+  /// Real vaqt: `private-order.{id}` → `message.sent`, `messages.read`.
+  /// Davriy so'rov yo'q — faqat hodisa kelganda va qayta ulanganda.
+  /// O'qilmaganlar soni (`dispose` da context ishlatib bo'lmaydi).
+  late final ChatUnreadBloc _unread;
 
   /// Ekranda allaqachon ko'rsatilgan xabarlar — faqat yangilari animatsiya
   /// bilan chiqadi (birinchi yuklanishdagilar — animatsiyasiz).
@@ -48,16 +47,14 @@ class _ChatViewState extends State<_ChatView> {
   @override
   void initState() {
     super.initState();
-    if (!StaticMode.enabled) {
-      _timer = Timer.periodic(_refreshEvery, (_) {
-        if (mounted) context.read<ChatBloc>().add(const ChatRefreshed());
-      });
-    }
+    // Chat ochildi — xabarlari o'qilgan (`getChat` `messages/read` yuboradi).
+    // Real vaqt (yangi xabar, mijoz o'qigani) — ChatBloc ichida.
+    _unread = context.read<ChatUnreadBloc>()..add(ChatUnreadChatOpened(widget.number));
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _unread.add(ChatUnreadChatClosed(widget.number));
     _input.dispose();
     _scroll.dispose();
     super.dispose();

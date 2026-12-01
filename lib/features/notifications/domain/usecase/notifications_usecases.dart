@@ -21,3 +21,13 @@ class MarkNotificationsReadUseCase extends BaseUseCase<Unit, NoParams> {
   @override
   Future<Either<Failure, Unit>> call(NoParams params) => _repository.markAllRead();
 }
+
+/// Real vaqt: yangi bildirishnoma (`notification.created`).
+@lazySingleton
+class WatchNotificationsUseCase {
+  final NotificationsRepository _repository;
+
+  WatchNotificationsUseCase(this._repository);
+
+  Stream<NotificationEntity> call() => _repository.watch();
+}

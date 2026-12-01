@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../../../src2.dart';
 import '../../../../../src.dart';
 
@@ -6,6 +8,11 @@ part 'orders_state.dart';
 
 /// Ustaning buyurtmalari — ilova darajasida (bosh sahifa, "Buyurtmalar" tabi,
 /// tafsilot va yakunlash sahifalari bitta holatdan foydalanadi).
+///
+/// Real vaqt ([OrdersWatchStarted]): `private-provider.{user_id}` →
+/// `order.offered`, `order.taken`, `order.updated` va Pusher qayta ulanganda
+/// ro'yxat jim yangilanadi; [OrdersState.liveVersion] oshadi (bosh sahifa
+/// ham shunga qarab yangilanadi).
 @injectable
 class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   final GetOrdersUseCase _getOrders;
@@ -13,9 +20,21 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   final RejectOrderUseCase _reject;
   final StartOrderUseCase _start;
   final FinishOrderUseCase _finish;
+  final WatchOrdersUseCase _watchOrders;
+  final WatchRealtimeReconnectUseCase _watchReconnect;
 
-  OrdersBloc(this._getOrders, this._accept, this._reject, this._start, this._finish)
-      : super(const OrdersState()) {
+  OrdersBloc(
+    this._getOrders,
+    this._accept,
+    this._reject,
+    this._start,
+    this._finish,
+    this._watchOrders,
+    this._watchReconnect,
+  ) : super(const OrdersState()) {
+    on<OrdersWatchStarted>(_onWatchStarted);
+    on<OrdersWatchStopped>(_onWatchStopped);
+    on<_OrdersLiveChanged>(_onLiveChanged);
     on<OrdersLoaded>(_onLoad);
     on<OrdersRefreshed>(_onLoad);
     on<OrderAccepted>(_onAccepted);
@@ -94,5 +113,52 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         orders: [for (final o in state.orders) o.number == order.number ? order : o],
       )),
     );
+  }
+
+  StreamSubscription<String>? _live;
+  StreamSubscription<void>? _reconnect;
+  Timer? _debounce;
+
+  void _onWatchStarted(OrdersWatchStarted event, Emitter<OrdersState> emit) {
+    if (StaticMode.enabled) return;
+    _live ??= _watchOrders().listen((_) => _schedule(), onError: (_) {}, onDone: () => _live = null);
+    _reconnect ??= _watchReconnect().listen((_) => _schedule());
+  }
+
+  Future<void> _onWatchStopped(OrdersWatchStopped event, Emitter<OrdersState> emit) => _stop();
+
+  Future<void> _stop() async {
+    _debounce?.cancel();
+    await _live?.cancel();
+    await _reconnect?.cancel();
+    _live = null;
+    _reconnect = null;
+  }
+
+  /// Ketma-ket bir nechta hodisa — bitta so'rov.
+  void _schedule() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (!isClosed) add(const _OrdersLiveChanged());
+    });
+  }
+
+  void _onLiveChanged(_OrdersLiveChanged event, Emitter<OrdersState> emit) {
+    // Amal (busyNumber) va xato holati saqlanadi.
+    emit(OrdersState(
+      status: state.status,
+      orders: state.orders,
+      busyNumber: state.busyNumber,
+      error: state.error,
+      failure: state.failure,
+      liveVersion: state.liveVersion + 1,
+    ));
+    add(const OrdersRefreshed(silent: true));
+  }
+
+  @override
+  Future<void> close() async {
+    await _stop();
+    return super.close();
   }
 }

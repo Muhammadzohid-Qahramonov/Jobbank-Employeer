@@ -12,6 +12,9 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
       safeCall(_remote.getNotifications);
 
   @override
+  Stream<NotificationEntity> watch() => _remote.watch();
+
+  @override
   Future<Either<Failure, Unit>> markAllRead() => safeCall(() async {
         await _remote.markAllRead();
         return unit;

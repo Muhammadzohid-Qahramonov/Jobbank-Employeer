@@ -82,3 +82,18 @@ class OrderCancelled extends OrdersEvent {
   @override
   List<Object?> get props => [number, reason];
 }
+
+/// Real vaqt tinglash (ilova oldinda bo'lganda).
+class OrdersWatchStarted extends OrdersEvent {
+  const OrdersWatchStarted();
+}
+
+/// Ilova fonga o'tdi / chiqildi — tinglash to'xtaydi.
+class OrdersWatchStopped extends OrdersEvent {
+  const OrdersWatchStopped();
+}
+
+/// Buyurtma hodisasi keldi yoki qayta ulandi (ichki).
+class _OrdersLiveChanged extends OrdersEvent {
+  const _OrdersLiveChanged();
+}

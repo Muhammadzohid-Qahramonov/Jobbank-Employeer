@@ -20,3 +20,14 @@ class SetOnlineUseCase extends BaseUseCase<bool, bool> {
   @override
   Future<Either<Failure, bool>> call(bool online) => _repository.setOnline(online);
 }
+
+/// `POST /provider/location` — onlayn ustaning joylashuvi.
+@lazySingleton
+class ReportLocationUseCase extends BaseUseCase<Unit, NoParams> {
+  final HomeRepository _repository;
+
+  ReportLocationUseCase(this._repository);
+
+  @override
+  Future<Either<Failure, Unit>> call(NoParams params) => _repository.reportLocation();
+}

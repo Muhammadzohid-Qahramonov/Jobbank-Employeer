@@ -119,3 +119,65 @@ class SendChatMessageUseCase extends BaseUseCase<ChatMessageEntity, SendChatMess
   Future<Either<Failure, ChatMessageEntity>> call(SendChatMessageParams params) =>
       _repository.sendMessage(params.number, params.text, clientId: params.clientId);
 }
+
+/// `GET /user/chats` — suhbatlar ro'yxati ("o'chirilgan"lari yashirin).
+@lazySingleton
+class GetChatsUseCase extends BaseUseCase<List<ChatThreadEntity>, NoParams> {
+  final OrdersRepository _repository;
+
+  GetChatsUseCase(this._repository);
+
+  @override
+  Future<Either<Failure, List<ChatThreadEntity>>> call(NoParams params) => _repository.getChats();
+}
+
+/// Suhbatni ro'yxatdan o'chirish (faqat o'zim uchun).
+@lazySingleton
+class DeleteChatUseCase extends BaseUseCase<Unit, ChatThreadEntity> {
+  final OrdersRepository _repository;
+
+  DeleteChatUseCase(this._repository);
+
+  @override
+  Future<Either<Failure, Unit>> call(ChatThreadEntity thread) => _repository.deleteChat(thread);
+}
+
+/// Real vaqt: bitta suhbat (`message.sent`, `messages.read`).
+@lazySingleton
+class WatchChatUseCase {
+  final OrdersRepository _repository;
+
+  WatchChatUseCase(this._repository);
+
+  Stream<String> call(String number) => _repository.watchChat(number);
+}
+
+/// Real vaqt: suhbatlar ro'yxati (`chat.updated`, `message.sent`, ...).
+@lazySingleton
+class WatchChatsUseCase {
+  final OrdersRepository _repository;
+
+  WatchChatsUseCase(this._repository);
+
+  Stream<String> call(Iterable<String> numbers) => _repository.watchChats(numbers);
+}
+
+/// Real vaqt: buyurtmalar (`order.offered`, `order.taken`, `order.updated`).
+@lazySingleton
+class WatchOrdersUseCase {
+  final OrdersRepository _repository;
+
+  WatchOrdersUseCase(this._repository);
+
+  Stream<String> call() => _repository.watchOrders();
+}
+
+/// Real vaqt ulanishi uzilib qayta tiklandi.
+@lazySingleton
+class WatchRealtimeReconnectUseCase {
+  final OrdersRepository _repository;
+
+  WatchRealtimeReconnectUseCase(this._repository);
+
+  Stream<void> call() => _repository.watchReconnected();
+}

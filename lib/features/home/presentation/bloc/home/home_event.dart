@@ -25,3 +25,17 @@ class HomeOnlineToggled extends HomeEvent {
   @override
   List<Object?> get props => [online];
 }
+
+/// Onlayn ustaning joylashuvini yuborib turish (ilova oldinda bo'lganda).
+class HomeLocationTrackingStarted extends HomeEvent {
+  const HomeLocationTrackingStarted();
+}
+
+/// Ilova fonga o'tdi / chiqildi.
+class HomeLocationTrackingStopped extends HomeEvent {
+  const HomeLocationTrackingStopped();
+}
+
+class _HomeLocationTick extends HomeEvent {
+  const _HomeLocationTick();
+}

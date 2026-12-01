@@ -109,6 +109,12 @@ abstract class ApiConst {
   static const String publicDistricts = "$mobileApi/public/regions/districts";
   static const String publicRegionsByParent = "$mobileApi/public/regions/by-parent";
   static const String appConfig = "$mobileApi/public/app-config";
+
+  /// Real vaqt (Pusher): `{pusher {key, cluster, forceTLS}, channels {provider}}`.
+  static const String websocketConfig = "$mobileApi/websocket/config";
+
+  /// Pusher private kanal avtorizatsiyasi (Sanctum Bearer; `socket_id` + `channel_name`).
+  static const String broadcastingAuth = "$baseUrl$mobileApi/broadcasting/auth";
   static const String publicStats = "$mobileApi/public/stats";
 
   /// Bekor qilish / rad etish sabablari: `?role=provider&action=reject|cancel`.

@@ -1,27 +1,33 @@
-import 'dart:convert';
-
 import '../../../../src.dart';
 
 /// "Xabarlar" — mijozlar bilan suhbatlar ro'yxati (`GET /user/chats`).
 /// Buyurtmalar sahifasining AppBar'idagi xabar tugmasidan ochiladi.
-class ChatsPage extends StatefulWidget {
+///
+/// Ma'lumot, qidiruv, o'chirish va real vaqt — [ChatsBloc] da. Ro'yxat
+/// yuklanganda AppBar va pastki menyudagi raqam ([ChatUnreadBloc]) ham
+/// shu ro'yxat bilan tenglashadi.
+class ChatsPage extends StatelessWidget {
   const ChatsPage({super.key});
 
   @override
-  State<ChatsPage> createState() => _ChatsPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<ChatsBloc>()..add(const ChatsStarted()),
+      child: const _ChatsView(),
+    );
+  }
 }
 
-class _ChatsPageState extends State<ChatsPage> {
-  final _search = TextEditingController();
-  List<ChatThreadEntity> _threads = const [];
-  bool _loading = true;
-  String? _error;
+class _ChatsView extends StatefulWidget {
+  const _ChatsView();
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  State<_ChatsView> createState() => _ChatsViewState();
+}
+
+/// Holat yo'q — faqat qidiruv maydonining controller'i (UI resursi).
+class _ChatsViewState extends State<_ChatsView> {
+  final _search = TextEditingController();
 
   @override
   void dispose() {
@@ -29,28 +35,15 @@ class _ChatsPageState extends State<ChatsPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final result = await sl<OrdersRepository>().getChats();
-    if (!mounted) return;
-    final hidden = _HiddenChats.load();
-    setState(() {
-      _loading = false;
-      result.fold(
-        // Ro'yxat bor bo'lsa — yangilash xatosida eskisi qoladi.
-        (failure) => _error = _threads.isEmpty ? failure.message : null,
-        (threads) {
-          // "O'chirilgan" suhbat — o'chirilgandan keyin yangi xabar kelmaguncha yashirin.
-          _threads = [for (final t in threads) if (!hidden.hides(t)) t];
-          _error = null;
-        },
+  Future<void> _refresh() => RefreshSignal.run(
+        (done) => context.read<ChatsBloc>().add(ChatsStarted(silent: true, done: done)),
       );
-    });
-  }
 
   Future<void> _open(ChatThreadEntity thread) async {
+    final bloc = context.read<ChatsBloc>();
     await context.push(AppRoutes.orderChatPath(thread.orderNumber), extra: thread);
     // Qaytganda o'qilmaganlar soni va oxirgi xabar yangilanadi.
-    if (mounted) _load();
+    bloc.add(const ChatsStarted(silent: true));
   }
 
   /// Bosib turilganda: "Profilni ko'rish", "Chatni ochish", "O'chirish".
@@ -103,7 +96,7 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 
   /// Suhbatni ro'yxatdan o'chirish (faqat shu qurilmada; mijoz yangi xabar
-  /// yozsa, suhbat yana paydo bo'ladi).
+  /// yozsa, suhbat yana paydo bo'ladi). Natija — [ChatsState.deletion].
   Future<void> _delete(ChatThreadEntity thread) async {
     final s = context.s;
     final confirmed = await AppDialog.confirm(
@@ -116,34 +109,47 @@ class _ChatsPageState extends State<ChatsPage> {
       confirmVariant: AppButtonVariant.dangerSolid,
     );
     if (!confirmed || !mounted) return;
-    // `DELETE /user/chats/{order_id}` ("faqat o'zim uchun"); lokal belgi —
-    // server javobi kechiksa ham ro'yxatda qayta chiqmasligi uchun.
-    final result = await sl<OrdersRepository>().deleteChat(thread.orderNumber);
-    if (!mounted) return;
-    final error = result.fold((f) => f.message, (_) => null);
-    if (error != null) {
-      AppToast.error(context, error);
-      return;
-    }
-    await _HiddenChats.hide(thread);
-    if (!mounted) return;
-    setState(() => _threads = [for (final t in _threads) if (t.orderNumber != thread.orderNumber) t]);
-    AppToast.success(context, s.chatDeleted);
+    context.read<ChatsBloc>().add(ChatDeleted(thread));
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+
+    return MultiBlocListener(
+      listeners: [
+        // AppBar va pastki menyudagi raqam ro'yxat bilan bir xil bo'lsin.
+        BlocListener<ChatsBloc, ChatsState>(
+          listenWhen: (a, b) => b.status == RequestStatus.success && a.threads != b.threads,
+          listener: (context, state) => context.read<ChatUnreadBloc>().add(ChatUnreadThreadsLoaded(state.threads)),
+        ),
+        BlocListener<ChatsBloc, ChatsState>(
+          listenWhen: (a, b) => b.deletion != null && !identical(a.deletion, b.deletion),
+          listener: (context, state) {
+            final error = state.deletion!.error;
+            if (error != null) {
+              AppToast.error(context, error);
+            } else {
+              AppToast.success(context, s.chatDeleted);
+            }
+          },
+        ),
+      ],
+      child: BlocBuilder<ChatsBloc, ChatsState>(
+        builder: (context, state) => _body(context, state),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, ChatsState state) {
+    final s = context.s;
     final c = context.color;
-    final q = _search.text.trim().toLowerCase();
-    final threads = q.isEmpty
-        ? _threads
-        : _threads.where((t) => t.clientName.toLowerCase().contains(q)).toList();
+    final threads = state.visible;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.chats)),
       body: AppRefresh(
-        onRefresh: _load,
+        onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(top: 8, bottom: 16),
@@ -154,7 +160,7 @@ class _ChatsPageState extends State<ChatsPage> {
                 height: 46,
                 child: TextField(
                   controller: _search,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (q) => context.read<ChatsBloc>().add(ChatsSearchChanged(q)),
                   style: context.appTextTheme.bodyMedium.copyWith(fontSize: 13),
                   decoration: InputDecoration(
                     hintText: s.chatsSearchHint,
@@ -185,20 +191,18 @@ class _ChatsPageState extends State<ChatsPage> {
                 ),
               ),
             ),
-            if (_loading && _threads.isEmpty)
+            if ((state.status == RequestStatus.initial || state.status == RequestStatus.loading) &&
+                state.threads.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 48),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_error != null)
+            else if (state.error != null && state.threads.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 24),
                 child: ErrorView(
-                  message: _error!,
-                  onRetry: () {
-                    setState(() => _loading = true);
-                    _load();
-                  },
+                  message: state.error!,
+                  onRetry: () => context.read<ChatsBloc>().add(const ChatsStarted()),
                 ),
               )
             else if (threads.isEmpty)
@@ -361,36 +365,6 @@ class _ChatTile extends StatelessWidget {
   }
 }
 
-/// "O'chirilgan" suhbatlar (shu qurilmada): buyurtma raqami → o'chirilgan vaqt.
-class _HiddenChats {
-  static const _key = 'hidden_chats';
-
-  final Map<String, int> _items;
-
-  const _HiddenChats(this._items);
-
-  static _HiddenChats load() {
-    final raw = sl<SharedPreferencesService>().getString(key: _key);
-    if (raw == null || raw.isEmpty) return const _HiddenChats({});
-    try {
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      return _HiddenChats({for (final e in map.entries) e.key: jsonInt(e.value)});
-    } catch (_) {
-      return const _HiddenChats({});
-    }
-  }
-
-  /// O'chirilgandan keyin yangi xabar kelmagan bo'lsa — yashiriladi.
-  bool hides(ChatThreadEntity thread) {
-    final at = _items[thread.orderNumber];
-    return at != null && !thread.lastAt.isAfter(DateTime.fromMillisecondsSinceEpoch(at));
-  }
-
-  static Future<void> hide(ChatThreadEntity thread) {
-    final items = {...load()._items, thread.orderNumber: DateTime.now().millisecondsSinceEpoch};
-    return sl<SharedPreferencesService>().setString(key: _key, value: jsonEncode(items));
-  }
-}
 
 /// Mijoz haqida qisqa ma'lumot ("Profilni ko'rish"): rasm, ism, telefon,
 /// buyurtma; "Qo'ng'iroq qilish" va "Buyurtmani ochish".

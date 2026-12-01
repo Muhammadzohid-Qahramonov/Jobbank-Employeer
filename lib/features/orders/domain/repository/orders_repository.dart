@@ -30,5 +30,17 @@ abstract interface class OrdersRepository {
   /// Suhbatlar ro'yxati (`GET /user/chats`).
   Future<Either<Failure, List<ChatThreadEntity>>> getChats();
 
-  Future<Either<Failure, Unit>> deleteChat(String number);
+  Future<Either<Failure, Unit>> deleteChat(ChatThreadEntity thread);
+
+  /// Real vaqt: suhbatdagi yangi xabar / mijoz o'qigani (hodisa nomi).
+  Stream<String> watchChat(String number);
+
+  /// Real vaqt: suhbatlar ro'yxati o'zgardi (hodisa nomi).
+  Stream<String> watchChats(Iterable<String> numbers);
+
+  /// Real vaqt: yangi taklif / boshqa usta oldi / holat o'zgardi.
+  Stream<String> watchOrders();
+
+  /// Real vaqt ulanishi uzilib qayta tiklandi.
+  Stream<void> watchReconnected();
 }

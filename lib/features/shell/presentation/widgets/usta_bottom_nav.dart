@@ -1,181 +1,251 @@
+import 'package:flutter/services.dart';
+import 'package:liquidum/liquidum.dart' show GlassTabBar, GlassTabItem;
+
 import '../../../../src.dart';
 
-/// Pastki menyu (dizayn: `Usta/BottomNav`) — suzib turuvchi yumaloq panel:
-/// Bosh sahifa · Buyurtmalar · [+ Yangi] · Daromad · Profil.
+/// Pastki menyu — iOS 26 dagi kabi Liquid Glass tab bar (`liquidum` paketi,
+/// Impeller shader'i bilan), mijoz ilovasi (Jobbank) bilan bir xil:
 ///
-/// Markazdagi gradient tugma (`Create FAB`, 56px, oq 4px hoshiya) yangi
-/// xizmat qo'shish oynasini ochadi (dizayn E4.2).
+/// * Bosh sahifa · Buyurtmalar · [bo'sh] · Daromad · Profil — bitta shisha
+///   kapsulada;
+/// * "+" Yangi xizmat — o'rtadagi bo'sh slot ustida katta alohida shisha
+///   doira ([_QuickOrb]), bardan [_orbRise] pt yuqoriga chiqib turadi.
 ///
-/// `Scaffold(extendBody: true)` bilan ishlatiladi — kontent panel ortidan
-/// ko'rinib turadi.
-class UstaBottomNav extends StatelessWidget {
+/// [currentIndex] va [onTap] — menyu indekslari:
+/// 0 Bosh · 1 Buyurtmalar · 2 "+" Yangi xizmat · 3 Daromad · 4 Profil.
+/// "+" shell tabi emas — `onTap(2)` da shell alohida sahifa ochadi.
+/// `Scaffold(extendBody: true)` bilan ishlatiladi — kontent bar ortidan o'tadi.
+class UstaBottomNav extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
   const UstaBottomNav({super.key, required this.currentIndex, required this.onTap});
 
-  static const double _barHeight = 64;
+  /// "+" Yangi xizmat — menyu indeksi (bar'ning o'rtadagi sloti).
+  static const int quick = 2;
 
-  /// FAB panel tepasidan shuncha chiqib turadi.
-  static const double _fabLift = 18;
+  /// Shaderlarni oldindan yuklash — bar birinchi kadrdayoq chiqadi.
+  static Future<void> precache() async {
+    try {
+      await GlassTabBar.precache();
+    } catch (_) {
+      // Impeller bo'lmagan rendererda — oddiy shisha bar (paket o'zi).
+    }
+  }
+
+  @override
+  State<UstaBottomNav> createState() => _UstaBottomNavState();
+}
+
+class _UstaBottomNavState extends State<UstaBottomNav> {
+  static const int _quick = UstaBottomNav.quick;
+
+  /// Bar balandligi (`GlassTabBar` bilan bir xil).
+  static const double _barHeight = 62;
+
+  /// "+" doirasi bardan shuncha yuqoriga chiqib turadi.
+  static const double _orbRise = 10;
+
+  /// `GlassTabBar` tablarni bir marta rasm qilib oladi va shisha orqali
+  /// o'shani chizadi. Ustiga sahifa (bildirishnomalar, chat, buyurtma...)
+  /// ochilganda o'tish animatsiyasi barni ham suradi; rasm shu paytda olinsa,
+  /// qaytgach tablar surilgan holda qolib ketadi. Shuning uchun o'tish
+  /// paytida shadersiz bar ko'rsatiladi, o'tish tugashi bilan liquid glass
+  /// bar yangi kalit bilan qaytadan quriladi.
+  int _generation = 0;
+  Animation<double>? _animation;
+  Animation<double>? _secondary;
+  bool _wasSettled = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    _listen(route?.animation, _animation, (a) => _animation = a);
+    _listen(route?.secondaryAnimation, _secondary, (a) => _secondary = a);
+    _wasSettled = _settled;
+  }
+
+  void _listen(
+    Animation<double>? next,
+    Animation<double>? current,
+    void Function(Animation<double>?) assign,
+  ) {
+    if (identical(next, current)) return;
+    current?.removeStatusListener(_onStatus);
+    next?.addStatusListener(_onStatus);
+    assign(next);
+  }
+
+  /// Sahifa joyida turibdi: o'zi to'liq ochilgan va ustida o'tish yo'q.
+  bool get _settled => (_animation?.isCompleted ?? true) && (_secondary?.isDismissed ?? true);
+
+  void _onStatus(AnimationStatus status) {
+    final settled = _settled;
+    if (settled == _wasSettled || !mounted) return;
+    setState(() {
+      _wasSettled = settled;
+      if (settled) _generation++;
+    });
+  }
+
+  @override
+  void dispose() {
+    _animation?.removeStatusListener(_onStatus);
+    _secondary?.removeStatusListener(_onStatus);
+    super.dispose();
+  }
+
+  /// "+" ham (doira yoki linzani o'rtada qo'yib yuborish), tablar ham shu
+  /// yerdan o'tadi; shell "+" uchun sahifa ochadi, qolganlari uchun tab.
+  void _select(int index) {
+    if (index == _quick) {
+      HapticFeedback.lightImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+    widget.onTap(index);
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final c = context.color;
-    final isDark = context.isDarkMode;
+    final dark = context.isDarkMode;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    // Dizaynda panel ostida 18px (home indicator joyi) qoladi.
-    final bottomGap = safeBottom > 0 ? (safeBottom - 16).clamp(10.0, 40.0) : 12.0;
+    // Bar ostida home indicator joyi (iOS 26 dagidek pastga yaqin).
+    final bottomGap = safeBottom > 0 ? (safeBottom - 14).clamp(8.0, 40.0) : 12.0;
+    // "Buyurtmalar" belgisi: yangi so'rovlar + chatdagi o'qilmagan xabarlar.
     final newRequests = context.select<OrdersBloc, int>((b) => b.state.newRequests.length);
+    final unreadChats = context.select<ChatUnreadBloc, int>((b) => b.state.total);
+    final pending = newRequests + unreadChats;
+    final badge = pending > 0 ? (pending > 99 ? '99+' : '$pending') : null;
 
-    final bar = Container(
-      height: _barHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F1729).withValues(alpha: isDark ? 0.32 : 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: const Color(0xFF0F1729).withValues(alpha: isDark ? 0.20 : 0.04),
-            blurRadius: 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          _NavItem(
-            icon: context.appSvgs.home,
-            activeIcon: context.appSvgs.homeBold,
-            label: s.home,
-            selected: currentIndex == 0,
-            onTap: () => onTap(0),
-          ),
-          _NavItem(
-            icon: context.appSvgs.document,
-            activeIcon: context.appSvgs.document,
-            label: s.orders,
-            badge: newRequests,
-            selected: currentIndex == 1,
-            onTap: () => onTap(1),
-          ),
-          // FAB ostidagi joy va "Yangi" yozuvi.
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                PressEffect.light();
-                context.push(AppRoutes.serviceForm);
-              },
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 28),
-                  const SizedBox(height: 3),
-                  Text(
-                    s.newShort,
-                    maxLines: 1,
-                    style: context.appTextTheme.navLabel.copyWith(
-                      color: c.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+    // "+" — tab emas (alohida sahifa ochiladi), shuning uchun bar'da
+    // tanlangan bo'lib qolmaydi: tanlov joriy tabda qoladi.
+    final current = widget.currentIndex == _quick ? 0 : widget.currentIndex;
+
+    final items = <_NavItem>[
+      _NavItem(context.appSvgs.home, context.appSvgs.homeBold, s.home),
+      _NavItem(context.appSvgs.document, context.appSvgs.document, s.orders, badge: badge),
+      const _NavItem('', '', ''), // "+" — doira ostidagi bo'sh slot.
+      _NavItem(context.appSvgs.graph, context.appSvgs.graph, s.earnings),
+      _NavItem(context.appSvgs.profile, context.appSvgs.profileBold, s.profile),
+    ];
+
+    Widget icon(String path) => AppSvgIcon(path, size: 24);
+    const blank = SizedBox(width: 24, height: 24);
+
+    // Sahifa o'tishi paytida shaderli bar chizilmaydi: u orqa fonni ekran
+    // koordinatalarida o'qiydi, sahifa esa siljib turadi — bar buziladi.
+    // O'rniga bir xil ko'rinishdagi oddiy shisha bar.
+    final Widget bar = !_wasSettled
+        ? _StaticGlassBar(items: items, selected: current, selectedColor: c.primary)
+        : GlassTabBar(
+            // O'tish tugagach yangi kalit — bar tablar rasmini qayta oladi.
+            key: ValueKey(_generation),
+            selectedIndex: current,
+            onSelected: _select,
+            // Joriy tabni qayta bosish — tabning boshiga qaytish.
+            onReselected: widget.onTap,
+            brightness: dark ? Brightness.dark : Brightness.light,
+            adaptive: false,
+            selectedColor: c.primary,
+            labelStyle: const TextStyle(fontFamily: AppTextStyles.fontFamily),
+            items: [
+              for (var i = 0; i < items.length; i++)
+                i == _quick
+                    ? const GlassTabItem(icon: blank, label: '')
+                    : GlassTabItem(
+                        icon: icon(items[i].icon),
+                        selectedIcon: icon(items[i].selectedIcon),
+                        label: items[i].label,
+                        badge: items[i].badge,
+                      ),
+            ],
+          );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomGap),
+      // Doira bosilishi uchun Stack chegarasi ichida bo'lishi kerak —
+      // umumiy balandlikka [_orbRise] qo'shilgan.
+      child: SizedBox(
+        height: _barHeight + _orbRise,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(left: 0, right: 0, bottom: 0, height: _barHeight, child: bar),
+            Align(
+              alignment: Alignment.topCenter,
+              child: _QuickOrb(
+                label: s.newShort,
+                // Rang o'zgarmagan — avvalgidek brend rangi.
+                icon: AppSvgIcon(context.appSvgs.plusLine, size: 30, color: c.primary),
+                onTap: () => _select(_quick),
               ),
             ),
-          ),
-          _NavItem(
-            icon: context.appSvgs.graph,
-            activeIcon: context.appSvgs.graph,
-            label: s.earnings,
-            selected: currentIndex == 2,
-            onTap: () => onTap(2),
-          ),
-          _NavItem(
-            icon: context.appSvgs.profile,
-            activeIcon: context.appSvgs.profileBold,
-            label: s.profile,
-            selected: currentIndex == 3,
-            onTap: () => onTap(3),
-          ),
-        ],
+          ],
+        ),
       ),
-    );
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: _fabLift),
-          child: Container(
-            color: c.background,
-            padding: EdgeInsets.fromLTRB(12, 6, 12, bottomGap),
-            child: bar,
-          ),
-        ),
-        Positioned(
-          top: 6,
-          left: 0,
-          right: 0,
-          child: Center(child: _CreateFab(onTap: () => context.push(AppRoutes.serviceForm))),
-        ),
-      ],
     );
   }
 }
 
-/// Markazdagi "+" tugmasi (dizayn `Create FAB`).
-class _CreateFab extends StatelessWidget {
+class _NavItem {
+  final String icon;
+  final String selectedIcon;
+  final String label;
+  final String? badge;
+
+  const _NavItem(this.icon, this.selectedIcon, this.label, {this.badge});
+}
+
+/// "+" Yangi xizmat — bar o'rtasidagi katta shisha doira. Bosilganda UIKit
+/// shisha tugmasidek shishib chiqadi, qo'yib yuborilganda prujinadek qaytadi.
+class _QuickOrb extends StatefulWidget {
+  final String label;
+  final Widget icon;
   final VoidCallback onTap;
 
-  const _CreateFab({required this.onTap});
+  const _QuickOrb({required this.label, required this.icon, required this.onTap});
+
+  static const double size = 62;
+
+  @override
+  State<_QuickOrb> createState() => _QuickOrbState();
+}
+
+class _QuickOrbState extends State<_QuickOrb> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
+    final dark = context.isDarkMode;
     return Semantics(
       button: true,
-      label: context.s.newShort,
-      child: PressEffect(
-        scale: 0.9,
-        opacity: 1,
-        child: GestureDetector(
-          onTap: () {
-            PressEffect.light();
-            onTap();
-          },
-          child: Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment(-0.72, -0.72),
-                end: Alignment(0.72, 0.72),
-                colors: [AppColors.c60A5FA, AppColors.c1D4ED8],
-              ),
-              border: Border.all(
-                color: isDark ? context.color.background : AppColors.cFFFFFF,
-                width: 4,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.c2563EB.withValues(alpha: 0.32),
-                  blurRadius: 18,
-                  spreadRadius: -2,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+      label: widget.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _set(true),
+        onTapUp: (_) => _set(false),
+        onTapCancel: () => _set(false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _down ? 79 / _QuickOrb.size : 1,
+          duration: Duration(milliseconds: _down ? 220 : 380),
+          curve: _down ? Curves.easeOutCubic : Curves.easeOutBack,
+          child: GlassSurface(
+            circle: true,
+            opacity: dark ? 0.55 : 0.72,
+            blur: 12,
+            child: SizedBox.square(
+              dimension: _QuickOrb.size,
+              child: Center(child: widget.icon),
             ),
-            child: AppSvgIcon(context.appSvgs.plusLine, size: 26, color: AppColors.cFFFFFF),
           ),
         ),
       ),
@@ -183,76 +253,79 @@ class _CreateFab extends StatelessWidget {
   }
 }
 
-class _NavItem extends StatelessWidget {
-  final String icon;
-  final String activeIcon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+/// Sahifa o'tishi paytidagi bar: `GlassTabBar` bilan bir xil o'lchamlar
+/// (62 pt balandlik, 4 pt ichki chekka, 10 pt yozuvlar), shadersiz — oddiy
+/// shisha. O'rtadagi slot bo'sh — ustida "+" doirasi turadi.
+class _StaticGlassBar extends StatelessWidget {
+  final List<_NavItem> items;
+  final int selected;
+  final Color selectedColor;
 
-  /// Ikonka ustidagi qizil son (yangi so'rovlar).
-  final int badge;
-
-  const _NavItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
+  const _StaticGlassBar({
+    required this.items,
     required this.selected,
-    required this.onTap,
-    this.badge = 0,
+    required this.selectedColor,
   });
+
+  static const double _height = 62;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.color;
-    final color = selected ? c.primary : c.textSecondary;
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (!selected) PressEffect.selection();
-          onTap();
-        },
-        // Bosilganda ikonka ostidagi "pill" och ko'k rangga kiradi.
-        child: PressEffect.builder(
-          scale: 0.92,
-          builder: (context, pressed) => SizedBox(
-            width: double.infinity,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 52,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? c.primary.withValues(alpha: pressed ? 0.2 : 0.12)
-                        : (pressed ? PressEffect.pressedColor(context) : Colors.transparent),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Badge(
-                    isLabelVisible: badge > 0,
-                    label: Text('$badge'),
-                    offset: const Offset(-8, -2),
-                    child: Center(
-                      child: AppSvgIcon(selected ? activeIcon : icon, color: color, size: 22),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.appTextTheme.navLabel.copyWith(
-                    color: color,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final dark = context.isDarkMode;
+    // UIKit'ning tanlanmagan rangi (GlassTabBar bilan bir xil).
+    final normal = dark ? const Color(0xFFF3F3F3) : const Color(0xFF191919);
+    return SizedBox(
+      height: _height,
+      child: GlassSurface(
+        borderRadius: BorderRadius.circular(_height / 2),
+        opacity: dark ? 0.55 : 0.72,
+        blur: 12,
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: i == UstaBottomNav.quick
+                    ? const SizedBox.shrink()
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: i == selected
+                              ? (dark ? AppColors.cFFFFFF : AppColors.c000000)
+                                  .withValues(alpha: dark ? 0.12 : 0.06)
+                              : AppColors.transparent,
+                          borderRadius: BorderRadius.circular(27),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Badge(
+                              isLabelVisible: items[i].badge != null,
+                              label: Text(items[i].badge ?? ''),
+                              child: AppSvgIcon(
+                                i == selected ? items[i].selectedIcon : items[i].icon,
+                                size: 24,
+                                color: i == selected ? selectedColor : normal,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              items[i].label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppTextStyles.fontFamily,
+                                fontSize: 10,
+                                height: 1.2,
+                                letterSpacing: 0.1,
+                                fontWeight: i == selected ? FontWeight.w600 : FontWeight.w500,
+                                color: i == selected ? selectedColor : normal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+          ],
         ),
       ),
     );

@@ -190,6 +190,13 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i603.AppConfigService>(
       () => _i603.AppConfigService(gh<_i603.Dio>()),
     );
+    gh.lazySingleton<_i603.RealtimeClient>(
+      () => _i603.RealtimeClient(
+        gh<_i603.Dio>(),
+        gh<_i603.AppConfigService>(),
+        gh<_i603.AuthTokenStore>(),
+      ),
+    );
     gh.lazySingleton<_i603.SettingsRepository>(
       () => _i118.SettingsRepositoryImpl(gh<_i603.SettingsLocalDataSource>()),
     );
@@ -225,7 +232,10 @@ extension GetItInjectableX on _i174.GetIt {
       ),
     );
     gh.lazySingleton<_i271.OrdersRemoteDataSource>(
-      () => _i271.OrdersRemoteDataSourceImpl(gh<_i603.Dio>()),
+      () => _i271.OrdersRemoteDataSourceImpl(
+        gh<_i603.Dio>(),
+        gh<_i603.RealtimeClient>(),
+      ),
     );
     gh.lazySingleton<_i569.GetSavedLanguageUseCase>(
       () => _i569.GetSavedLanguageUseCase(gh<_i603.SettingsRepository>()),
@@ -257,6 +267,39 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i603.OrdersRepository>(
       () => _i1021.OrdersRepositoryImpl(gh<_i603.OrdersRemoteDataSource>()),
     );
+    gh.lazySingleton<_i603.GetChatsUseCase>(
+      () => _i603.GetChatsUseCase(gh<_i603.OrdersRepository>()),
+    );
+    gh.lazySingleton<_i603.DeleteChatUseCase>(
+      () => _i603.DeleteChatUseCase(gh<_i603.OrdersRepository>()),
+    );
+    gh.lazySingleton<_i603.WatchChatUseCase>(
+      () => _i603.WatchChatUseCase(gh<_i603.OrdersRepository>()),
+    );
+    gh.lazySingleton<_i603.WatchChatsUseCase>(
+      () => _i603.WatchChatsUseCase(gh<_i603.OrdersRepository>()),
+    );
+    gh.lazySingleton<_i603.WatchOrdersUseCase>(
+      () => _i603.WatchOrdersUseCase(gh<_i603.OrdersRepository>()),
+    );
+    gh.lazySingleton<_i603.WatchRealtimeReconnectUseCase>(
+      () => _i603.WatchRealtimeReconnectUseCase(gh<_i603.OrdersRepository>()),
+    );
+    gh.factory<_i603.ChatUnreadBloc>(
+      () => _i603.ChatUnreadBloc(
+        gh<_i603.GetChatsUseCase>(),
+        gh<_i603.WatchChatsUseCase>(),
+        gh<_i603.WatchRealtimeReconnectUseCase>(),
+      ),
+    );
+    gh.factory<_i603.ChatsBloc>(
+      () => _i603.ChatsBloc(
+        gh<_i603.GetChatsUseCase>(),
+        gh<_i603.DeleteChatUseCase>(),
+        gh<_i603.WatchChatsUseCase>(),
+        gh<_i603.WatchRealtimeReconnectUseCase>(),
+      ),
+    );
     gh.factory<_i847.ThemeBloc>(
       () => _i847.ThemeBloc(
         gh<_i603.GetThemeModeUseCase>(),
@@ -267,7 +310,10 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i600.ProfileRepositoryImpl(gh<_i603.ProfileRemoteDataSource>()),
     );
     gh.lazySingleton<_i145.NotificationsRemoteDataSource>(
-      () => _i145.NotificationsRemoteDataSourceImpl(gh<_i603.Dio>()),
+      () => _i145.NotificationsRemoteDataSourceImpl(
+        gh<_i603.Dio>(),
+        gh<_i603.RealtimeClient>(),
+      ),
     );
     gh.lazySingleton<_i603.WorkRepository>(
       () => _i892.WorkRepositoryImpl(gh<_i603.WorkRemoteDataSource>()),
@@ -305,6 +351,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i323.GetNotificationsUseCase>(
       () => _i323.GetNotificationsUseCase(gh<_i603.NotificationsRepository>()),
+    );
+    gh.lazySingleton<_i603.WatchNotificationsUseCase>(
+      () => _i603.WatchNotificationsUseCase(gh<_i603.NotificationsRepository>()),
     );
     gh.lazySingleton<_i323.MarkNotificationsReadUseCase>(
       () => _i323.MarkNotificationsReadUseCase(
@@ -375,6 +424,8 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i268.ChatBloc(
         gh<_i603.GetOrderChatUseCase>(),
         gh<_i603.SendChatMessageUseCase>(),
+        gh<_i603.WatchChatUseCase>(),
+        gh<_i603.WatchRealtimeReconnectUseCase>(),
       ),
     );
     gh.lazySingleton<_i426.GetProfileUseCase>(
@@ -398,12 +449,16 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i603.RejectOrderUseCase>(),
         gh<_i603.StartOrderUseCase>(),
         gh<_i603.FinishOrderUseCase>(),
+        gh<_i603.WatchOrdersUseCase>(),
+        gh<_i603.WatchRealtimeReconnectUseCase>(),
       ),
     );
     gh.factory<_i932.NotificationsBloc>(
       () => _i932.NotificationsBloc(
         gh<_i603.GetNotificationsUseCase>(),
         gh<_i603.MarkNotificationsReadUseCase>(),
+        gh<_i603.WatchNotificationsUseCase>(),
+        gh<_i603.WatchRealtimeReconnectUseCase>(),
       ),
     );
     gh.factory<_i236.ProfileBloc>(
@@ -414,6 +469,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i689.GetDashboardUseCase>(
       () => _i689.GetDashboardUseCase(gh<_i603.HomeRepository>()),
+    );
+    gh.lazySingleton<_i603.ReportLocationUseCase>(
+      () => _i603.ReportLocationUseCase(gh<_i603.HomeRepository>()),
     );
     gh.lazySingleton<_i689.SetOnlineUseCase>(
       () => _i689.SetOnlineUseCase(gh<_i603.HomeRepository>()),
@@ -434,6 +492,7 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i392.HomeBloc(
         gh<_i603.GetDashboardUseCase>(),
         gh<_i603.SetOnlineUseCase>(),
+        gh<_i603.ReportLocationUseCase>(),
       ),
     );
     return this;

@@ -9,3 +9,4 @@ export 'auth_token_store.dart';
 export 'api_envelope.dart';
 export 'catalog_resolver.dart';
 export 'app_config_service.dart';
+export 'realtime_client.dart';

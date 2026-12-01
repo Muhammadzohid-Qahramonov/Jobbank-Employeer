@@ -1,8 +1,24 @@
 import '../../../../src.dart';
 
 /// "Bildirishnomalar" (dizayn E8.3): Bugun / Kecha / oldinroq guruhlari.
-class NotificationsPage extends StatelessWidget {
+///
+/// Ochilganda bor ro'yxat darhol ko'rsatiladi va shu zahoti orqada yangisi
+/// so'raladi; javob kelgach ro'yxat serverdagi bilan almashtiriladi.
+class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  @override
+  void initState() {
+    super.initState();
+    final bloc = context.read<NotificationsBloc>();
+    // Ro'yxat bo'lsa — u ko'rinib turadi (skeletsiz), yangisi orqada keladi.
+    bloc.add(NotificationsStarted(silent: bloc.state.items.isNotEmpty));
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -4,13 +4,32 @@ abstract interface class NotificationsRemoteDataSource {
   Future<List<NotificationEntity>> getNotifications();
 
   Future<void> markAllRead();
+
+  /// Real vaqt: `private-provider.{user_id}` → `notification.created`
+  /// (`{notification: {...}}` — `GET /provider/notifications` elementi bilan bir xil).
+  Stream<NotificationEntity> watch();
 }
 
 @LazySingleton(as: NotificationsRemoteDataSource)
 class NotificationsRemoteDataSourceImpl implements NotificationsRemoteDataSource {
   final Dio _dio;
+  final RealtimeClient _realtime;
 
-  NotificationsRemoteDataSourceImpl(this._dio);
+  NotificationsRemoteDataSourceImpl(this._dio, this._realtime);
+
+  @override
+  Stream<NotificationEntity> watch() {
+    if (StaticMode.enabled) return const Stream.empty();
+    return Stream.fromFuture(_realtime.myUserId()).asyncExpand(
+      (me) => me == null
+          ? const Stream<NotificationEntity>.empty()
+          : _realtime
+              .privateEvents('private-provider.$me', const ['notification.created'])
+              .map((e) => jsonMap(e.data['notification'] ?? e.data))
+              .where((json) => jsonString(json['id']).isNotEmpty)
+              .map(_fromJson),
+    );
+  }
 
   static DateTime _day(int offset, [int hour = 0, int minute = 0]) {
     final now = DateTime.now();
