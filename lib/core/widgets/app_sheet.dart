@@ -1,8 +1,14 @@
 import '../../src.dart';
 
 /// Pastdan chiquvchi oynani ochadi (dizayn E10 · "Bottom sheetlar"):
-/// yuqori burchaklar 24, fon — `surface`, orqa fon — 0A0F1C 55%.
-/// Ichiga odatda [AppSheetBody] beriladi.
+/// yuqori burchaklar 24, orqa fon — 0A0F1C 55%. Fon — Liquid Glass
+/// ([GlassSurface.sheet], mijoz ilovasidagi kabi): ostidagi sahifa xira
+/// ko'rinib turadi. Ichiga odatda [AppSheetBody] beriladi.
+///
+/// Klaviatura ochilsa butun oyna klaviatura USTIGA ko'tariladi (matn
+/// maydonlari ekran pastida qolib ketmaydi), yuqorisi status bar ostiga
+/// kirmaydi. Ichkaridagi kontent uchun `viewInsets` olib tashlanadi —
+/// oynalar o'zi alohida bo'sh joy qo'shmasin (ikki marta bo'lmasin).
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -12,16 +18,36 @@ Future<T?> showAppSheet<T>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    useSafeArea: true,
     isDismissible: isDismissible,
     showDragHandle: false,
-    backgroundColor: context.color.surface,
+    backgroundColor: AppColors.transparent,
+    elevation: 0,
     barrierColor: AppColors.c0A0F1C.withValues(alpha: 0.55),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    clipBehavior: Clip.none,
+    builder: (sheetContext) => KeyboardLift(
+      child: GlassSurface.sheet(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Builder(builder: builder),
+      ),
     ),
-    clipBehavior: Clip.antiAlias,
-    builder: builder,
   );
+}
+
+/// Bottom sheet'ni klaviatura balandligiga ko'taradi va ichkaridagi kontent
+/// uchun `viewInsets` ni olib tashlaydi ([showAppSheet], [showGlassSheet]).
+class KeyboardLift extends StatelessWidget {
+  final Widget child;
+
+  const KeyboardLift({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(context: context, removeBottom: true, child: child),
+    );
+  }
 }
 
 /// Bottom sheet tarkibi: tutqich (40×4), sarlavha (20/700), izoh (13/400)

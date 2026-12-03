@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "749299437654",
+    "project_id": "jobbankmobile-2452a",
+    "storage_bucket": "jobbankmobile-2452a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:749299437654:android:d7f9674767a9982c532bf7",
+        "android_client_info": {
+          "package_name": "app.jobbank.jobbank_master"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRcaHrrVJHWgUM7euM7h2gTQ12egQ5bWU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:749299437654:android:eba6db18e1407e32532bf7",
+        "android_client_info": {
+          "package_name": "uz.jobbank.master"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRcaHrrVJHWgUM7euM7h2gTQ12egQ5bWU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:749299437654:android:71a55392be0094d0532bf7",
+        "android_client_info": {
+          "package_name": "uz.jobbank.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRcaHrrVJHWgUM7euM7h2gTQ12egQ5bWU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

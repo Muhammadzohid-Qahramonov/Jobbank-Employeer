@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Push bildirishnomasi belgisining rangi (brend ko'k). -->
+    <color name="notification_color">#2563EB</color>
+    <!-- Ilova ikonkasi foni (adaptiv ikonka). -->
+    <color name="ic_launcher_background">#0F1A2E</color>
+</resources>

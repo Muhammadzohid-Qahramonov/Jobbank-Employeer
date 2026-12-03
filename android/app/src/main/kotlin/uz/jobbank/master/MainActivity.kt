@@ -1,4 +1,4 @@
-package com.example.jobbank_employeer
+package uz.jobbank.master
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -21,7 +21,8 @@ class _ByServiceView extends StatelessWidget {
     final s = context.s;
     final c = context.color;
     return Scaffold(
-      appBar: AppBar(title: Text(s.byServicesTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.byServicesTitle)),
       body: BlocBuilder<EarningsBloc, EarningsState>(
         builder: (context, state) {
           final earnings = state.earnings;
@@ -33,7 +34,7 @@ class _ByServiceView extends StatelessWidget {
             ),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
               children: [
                 EarningsPeriodTabs(
                   value: state.period,

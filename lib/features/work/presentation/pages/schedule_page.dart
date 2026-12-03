@@ -32,9 +32,10 @@ class _SchedulePageState extends State<SchedulePage> {
       (b) => b.state.saveStatus == RequestStatus.loading,
     );
     return Scaffold(
-      appBar: AppBar(title: Text(s.workSchedule)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.workSchedule)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
         children: [
           _ToggleCard(
             icon: context.appSvgs.lightning,

@@ -45,9 +45,10 @@ class ServicePreviewPage extends StatelessWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.previewTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.previewTitle)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -202,9 +203,8 @@ class ServicePreviewPage extends StatelessWidget {
         left: AppButton(
           label: s.edit,
           icon: context.appSvgs.pencil,
-          variant: AppButtonVariant.secondary,
+          variant: AppButtonVariant.outline,
           height: 48,
-          radius: 16,
           expand: true,
           onPressed: () => context.pop(),
         ),
@@ -212,7 +212,6 @@ class ServicePreviewPage extends StatelessWidget {
           label: s.publish,
           icon: context.appSvgs.sendLine,
           height: 48,
-          radius: 16,
           expand: true,
           loading: saving,
           onPressed: () => _publish(context),

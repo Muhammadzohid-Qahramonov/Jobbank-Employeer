@@ -10,7 +10,8 @@ class ReviewPendingPage extends StatelessWidget {
     final c = context.color;
     final now = DateTime.now();
     return Scaffold(
-      appBar: context.canPop() ? AppBar(backgroundColor: c.background) : null,
+      extendBodyBehindAppBar: true,
+      appBar: context.canPop() ? const UstaAppBar() : null,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),

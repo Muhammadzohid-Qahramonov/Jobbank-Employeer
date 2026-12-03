@@ -27,7 +27,8 @@ class EditAmountSheet extends StatefulWidget {
     required int amount,
     String note = '',
   }) {
-    return showModalBottomSheet<AmountEdit>(
+    // Liquid Glass sheet (mijoz ilovasidagi kabi).
+    return showGlassSheet<AmountEdit>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,

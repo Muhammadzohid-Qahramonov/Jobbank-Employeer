@@ -194,7 +194,6 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
           label: s.choose,
           icon: context.appSvgs.check,
           height: 48,
-          radius: 16,
           expand: true,
           onPressed: _selected == null ? null : () => Navigator.of(context).pop(_selected),
         ),

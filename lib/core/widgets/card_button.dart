@@ -1,6 +1,7 @@
 import '../../src.dart';
 
-/// 44px balandlikdagi r14 tugma (dizayn `Button/Rad etish`, `Button/Qabul qilish`).
+/// 44px balandlikdagi kartochka tugmasi (dizayn `Button` komponenti: r12,
+/// 15/600, ikonka bilan oraliq 8; `Button/Rad etish`, `Button/Qabul qilish`).
 class CardButton extends StatelessWidget {
   final String label;
   final String? icon;
@@ -10,16 +11,40 @@ class CardButton extends StatelessWidget {
   final bool loading;
   final VoidCallback? onTap;
 
+  /// Hoshiya rangi — "Outline" uslubi (shaffof fon + 1.2 hoshiya).
+  final Color? borderColor;
+
   const CardButton({
     super.key,
     required this.label,
     required this.background,
     required this.foreground,
     this.icon,
-    this.weight = FontWeight.w700,
+    this.weight = FontWeight.w600,
     this.loading = false,
     this.onTap,
+    this.borderColor,
   });
+
+  /// "Outline": shaffof fon, asosiy rangdagi hoshiya va matn.
+  factory CardButton.outline({
+    Key? key,
+    required BuildContext context,
+    required String label,
+    String? icon,
+    VoidCallback? onTap,
+  }) {
+    final primary = context.color.primary;
+    return CardButton(
+      key: key,
+      label: label,
+      icon: icon,
+      background: Colors.transparent,
+      foreground: primary,
+      borderColor: primary,
+      onTap: onTap,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,10 +52,13 @@ class CardButton extends StatelessWidget {
       enabled: onTap != null && !loading,
       child: Material(
         color: background,
-        borderRadius: BorderRadius.circular(14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: borderColor == null ? BorderSide.none : BorderSide(color: borderColor!, width: 1.2),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
           splashColor: foreground.withValues(alpha: 0.14),
           highlightColor: foreground.withValues(alpha: 0.06),
           child: SizedBox(
@@ -46,7 +74,7 @@ class CardButton extends StatelessWidget {
                       children: [
                         if (icon != null) ...[
                           AppSvgIcon(icon!, size: 18, color: foreground),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                         ],
                         Flexible(
                           child: Text(
@@ -55,7 +83,7 @@ class CardButton extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 14,
+                              fontSize: 15,
                               fontWeight: weight,
                               color: foreground,
                             ),

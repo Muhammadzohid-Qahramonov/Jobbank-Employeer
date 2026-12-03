@@ -1,3 +1,5 @@
+import 'package:geolocator/geolocator.dart' show LocationAccuracy;
+
 import '../../../../src.dart';
 
 abstract interface class HomeRemoteDataSource {
@@ -72,7 +74,9 @@ class HomeRemoteDataSourceImpl implements HomeRemoteDataSource {
   @override
   Future<void> reportLocation() async {
     if (StaticMode.enabled) return;
-    final position = await _geo.tryGetPosition();
+    // Taqsimlash uchun ~100 m aniqlik yetarli: GPS o'rniga Wi-Fi/uyali
+    // tarmoq — tezroq va telefonni qizdirmaydi.
+    final position = await _geo.tryGetPosition(accuracy: LocationAccuracy.medium);
     if (position == null) return;
     await dioGuard(() async {
       final response = await _dio.post(

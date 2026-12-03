@@ -53,7 +53,9 @@ class _MyIdScanPageState extends State<MyIdScanPage> {
   Widget build(BuildContext context) {
     final s = context.s;
     const white = AppColors.cFFFFFF;
-    const green = Color(0xFF4ADE80);
+    // Dizayn (E1.4, 30-noyabr): yashil #16A34A (tungi #22C55E), ramka #2563EB.
+    final dark = context.isDarkMode;
+    final green = dark ? AppColors.c22C55E : AppColors.c16A34A;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -117,7 +119,11 @@ class _MyIdScanPageState extends State<MyIdScanPage> {
                       AppSvgIcon(context.appSvgs.userRound, size: 190, color: white.withValues(alpha: 0.22)),
                       CustomPaint(
                         size: const Size(270, 350),
-                        painter: _FramePainter(progress: _percent / 100, guide: AppColors.c3B82F6, done: green),
+                        painter: _FramePainter(
+                          progress: _percent / 100,
+                          guide: dark ? AppColors.c3B82F6 : AppColors.c2563EB,
+                          done: green,
+                        ),
                       ),
                     ],
                   ),
@@ -146,7 +152,7 @@ class _MyIdScanPageState extends State<MyIdScanPage> {
                       Container(
                         width: 8,
                         height: 8,
-                        decoration: const BoxDecoration(color: green, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: green, shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 8),
                       Text(

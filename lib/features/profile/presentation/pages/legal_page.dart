@@ -37,9 +37,10 @@ class _LegalPageState extends State<LegalPage> {
     final updatedAt = remote?.updatedAt;
     final updated = updatedAt == null ? s.legalUpdatedDate : s.dateNumeric(updatedAt);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(title)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
         children: [
           Row(
             children: [

@@ -203,7 +203,7 @@ class _Dots extends StatelessWidget {
   }
 }
 
-/// 56px katta tugma (radius 16, ko'k soya) — "Keyingi →".
+/// 56px katta tugma — dizayn `Button` (Primary): r12, soyasiz, 15/600.
 class _BigButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
@@ -212,46 +212,11 @@ class _BigButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.color;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.c2563EB.withValues(alpha: 0.30),
-            offset: const Offset(0, 8),
-            blurRadius: 20,
-            spreadRadius: -6,
-          ),
-        ],
-      ),
-      child: Material(
-        color: c.primary,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onPressed,
-          child: SizedBox(
-            height: 56,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.cFFFFFF,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                AppSvgIcon(context.appSvgs.arrowRight, size: 22, color: AppColors.cFFFFFF),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return AppButton(
+      label: label,
+      height: 56,
+      expand: true,
+      onPressed: onPressed,
     );
   }
 }

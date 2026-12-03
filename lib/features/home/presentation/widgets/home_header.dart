@@ -62,59 +62,65 @@ class HomeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        GestureDetector(
-          onTap: () => context.push(AppRoutes.notifications),
-          child: Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: isDark ? c.surface : AppColors.cFFFFFF,
-              shape: BoxShape.circle,
-              border: isDark ? Border.all(color: c.border) : null,
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0F1F4D).withValues(alpha: isDark ? 0.3 : 0.08),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                AppSvgIcon(context.appSvgs.bell, size: 22, color: c.textPrimary),
-                if (unread > 0)
-                  Positioned(
-                    top: -3,
-                    right: -3,
-                    child: Container(
-                      constraints: const BoxConstraints(minWidth: 18),
-                      height: 18,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.cDC2626,
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                          color: isDark ? c.background : AppColors.cFFFFFF,
-                          width: 2,
-                        ),
-                      ),
-                      child: Text(
-                        unread > 9 ? '9+' : '$unread',
-                        style: const TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 10,
-                          height: 1,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.cFFFFFF,
-                        ),
+        // Liquid Glass doira — mijoz ilovasidagi 🔔 bilan bir xil (sahifa
+        // bilan birga aylanadi — blur'siz).
+        PressEffect(
+          scale: 0.94,
+          child: GestureDetector(
+            onTap: () => context.push(AppRoutes.notifications),
+            // Belgi shisha doiradan tashqariga chiqadi — shisha (u kesadi)
+            // alohida qatlamda.
+            child: SizedBox.square(
+                dimension: 46,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: GlassSurface(
+                        circle: true,
+                        tint: isDark ? null : AppColors.cFFFFFF,
+                        opacity: isDark ? 0.55 : 0.45,
+                        blur: 0,
+                        shadow: false,
+                        child: const SizedBox.expand(),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                    AppSvgIcon(context.appSvgs.bell, size: 22, color: c.textPrimary),
+                    // Son doiraning yuqori-o'ng burchagidan tashqarida (markazi
+                    // doira chegarasidan tashqarida) — ikonka ustiga tushmaydi.
+                    if (unread > 0)
+                      Positioned(
+                        top: -7,
+                        right: -7,
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 20),
+                          height: 20,
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.cDC2626,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isDark ? c.background : AppColors.cFFFFFF,
+                              width: 2,
+                            ),
+                          ),
+                          child: Text(
+                            unread > 9 ? '9+' : '$unread',
+                            style: const TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 11,
+                              height: 1,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.cFFFFFF,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           ),
         ),
       ],

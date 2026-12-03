@@ -87,11 +87,10 @@ class NewRequestCard extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: CardButton(
+              // Dizayn: `Button` Outline (shaffof fon, ko'k hoshiya).
+              child: CardButton.outline(
+                context: context,
                 label: s.reject,
-                background: context.isDarkMode ? c.surfaceSecondary : AppColors.cF3F4F6,
-                foreground: c.textPrimary,
-                weight: FontWeight.w600,
                 onTap: busy ? null : () => OrderActions.reject(context, order),
               ),
             ),

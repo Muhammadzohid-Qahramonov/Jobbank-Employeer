@@ -26,9 +26,18 @@ class GeolocatorService{
   /// Joriy joylashuvni olishga urinadi: GPS yoqilgan va ruxsat berilgan
   /// bo'lsa (kerak bo'lsa ruxsat so'raydi) — joylashuv, aks holda `null`.
   /// Hech qachon xato tashlamaydi.
+  ///
+  /// * Oxirgi ma'lum joylashuv [maxAge] dan yangi bo'lsa — GPS yoqilmaydi.
+  /// * Aks holda yangi o'lchov, lekin [timeout] dan keyin GPS **o'chadi**
+  ///   (`LocationSettings.timeLimit`). Avval `Future.timeout` ishlatilgan edi:
+  ///   u faqat kutishni to'xtatadi, GPS esa (masalan bino ichida) fix topguncha
+  ///   ishlab, batareyani yeb, telefonni qizdirardi.
   Future<Position?> tryGetPosition({
-    Duration timeout = const Duration(seconds: 6),
+    Duration timeout = const Duration(seconds: 8),
+    Duration maxAge = const Duration(minutes: 2),
+    LocationAccuracy accuracy = LocationAccuracy.high,
   }) async {
+    Position? last;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;
       var permission = await Geolocator.checkPermission();
@@ -39,13 +48,14 @@ class GeolocatorService{
           permission != LocationPermission.whileInUse) {
         return null;
       }
-      final last = await Geolocator.getLastKnownPosition();
-      if (last != null) return last;
+      last = await Geolocator.getLastKnownPosition();
+      if (last != null && DateTime.now().difference(last.timestamp) < maxAge) return last;
       return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-      ).timeout(timeout);
+        locationSettings: LocationSettings(accuracy: accuracy, timeLimit: timeout),
+      );
     } catch (_) {
-      return null;
+      // Vaqt tugadi / xato — eskirgan bo'lsa ham oxirgi ma'lum joylashuv.
+      return last;
     }
   }
 

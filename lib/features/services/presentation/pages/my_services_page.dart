@@ -17,7 +17,8 @@ class _MyServicesPageState extends State<MyServicesPage> {
   Widget build(BuildContext context) {
     final s = context.s;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(
         title: Text(s.myServices),
         actions: [
           IconButton(
@@ -31,7 +32,7 @@ class _MyServicesPageState extends State<MyServicesPage> {
       body: BlocBuilder<MyServicesBloc, MyServicesState>(
         builder: (context, state) {
           if (state.status == RequestStatus.loading && state.services.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const BelowAppBar(child: Center(child: CircularProgressIndicator()));
           }
           if (state.status == RequestStatus.failure && state.services.isEmpty) {
             return AppRefresh.fill(
@@ -59,7 +60,7 @@ class _MyServicesPageState extends State<MyServicesPage> {
             onRefresh: () => _refreshServices(context),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
               children: [
                 InfoBanner(
                   text: s.servicesSummary(state.services.length, state.activeCount),

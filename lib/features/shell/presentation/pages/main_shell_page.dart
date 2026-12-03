@@ -5,7 +5,8 @@ import '../../../../src.dart';
 ///
 /// Barcha ma'lumot va real vaqt obunalari bloclarda; bu sahifa faqat ilova
 /// holatiga qarab ularga event yuboradi:
-/// * kirishda — hammasi bir marta yuklanadi va real vaqt tinglash boshlanadi
+/// * kirishda — hammasi bir marta yuklanadi, push token backendga yuboriladi
+///   ([PushStarted]), va real vaqt tinglash boshlanadi
 ///   ([OrdersWatchStarted], [NotificationsWatchStarted], [ChatUnreadWatchStarted],
 ///   [HomeLocationTrackingStarted]);
 /// * fonga o'tganda — tinglash to'xtaydi; qaytganda — hammasi jim qayta olinadi;
@@ -45,6 +46,8 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
         context.read<MyServicesBloc>().add(const MyServicesStarted());
         _notifications.add(const NotificationsStarted());
         _chatUnread.add(const ChatUnreadRefreshed());
+        // Push: ruxsat + FCM token backendga (`POST /auth/device-token`).
+        context.read<PushBloc>().add(const PushStarted());
         _watch();
       });
     }
@@ -118,13 +121,15 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
     return BlocListener<OrdersBloc, OrdersState>(
       listenWhen: (a, b) => a.liveVersion != b.liveVersion,
       listener: (context, _) => _home.add(const HomeStarted(silent: true)),
-      child: Scaffold(
-        // Kontent suzuvchi pastki menyu ortidan ham ko'rinadi.
-        extendBody: true,
-        body: widget.navigationShell,
-        bottomNavigationBar: UstaBottomNav(
-          currentIndex: _navOf(widget.navigationShell.currentIndex),
-          onTap: _onTap,
+      child: PushListener(
+        child: Scaffold(
+          // Kontent suzuvchi pastki menyu ortidan ham ko'rinadi.
+          extendBody: true,
+          body: widget.navigationShell,
+          bottomNavigationBar: UstaBottomNav(
+            currentIndex: _navOf(widget.navigationShell.currentIndex),
+            onTap: _onTap,
+          ),
         ),
       ),
     );

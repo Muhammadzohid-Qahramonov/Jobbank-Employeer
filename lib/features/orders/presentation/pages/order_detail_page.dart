@@ -14,7 +14,11 @@ class OrderDetailPage extends StatelessWidget {
         final order = state.byNumber(number);
         if (order == null) {
           if (state.status == RequestStatus.loading || state.status == RequestStatus.initial) {
-            return Scaffold(appBar: AppBar(title: Text(number)), body: const OrderDetailSkeleton());
+            return Scaffold(
+              extendBodyBehindAppBar: true,
+              appBar: UstaAppBar(title: Text(number)),
+              body: const BelowAppBar(child: OrderDetailSkeleton()),
+            );
           }
           return const NotFoundPage();
         }
@@ -92,7 +96,8 @@ class OrderDetailPage extends StatelessWidget {
         }
 
         return Scaffold(
-          appBar: AppBar(
+          extendBodyBehindAppBar: true,
+          appBar: UstaAppBar(
             title: Text(order.number),
             actions: [
               IconButton(
@@ -108,7 +113,7 @@ class OrderDetailPage extends StatelessWidget {
             ),
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
               itemCount: cards.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (_, i) => cards[i],

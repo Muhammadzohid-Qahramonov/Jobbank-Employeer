@@ -75,7 +75,8 @@ class SkeletonBox extends StatelessWidget {
     final dark = context.isDarkMode;
     if (tinted) return dark ? const Color(0xFF1E3563) : const Color(0xFFE8EFFE);
     if (light) return dark ? const Color(0xFF1F2A3F) : const Color(0xFFF1F4F8);
-    return dark ? const Color(0xFF253149) : const Color(0xFFE5EAF2);
+    // Dizayn (E12, 30-noyabr): yorug'da #E5E7EB.
+    return dark ? const Color(0xFF253149) : AppColors.cE5E7EB;
   }
 
   @override

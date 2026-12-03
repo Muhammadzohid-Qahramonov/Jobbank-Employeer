@@ -84,13 +84,16 @@ class ServiceDetailPage extends StatelessWidget {
     });
     if (service == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(s.serviceDetails)),
-        body: EmptyView(icon: context.appSvgs.briefcase, title: s.noServices),
+        extendBodyBehindAppBar: true,
+        appBar: UstaAppBar(title: Text(s.serviceDetails)),
+        body: BelowAppBar(child: EmptyView(icon: context.appSvgs.briefcase, title: s.noServices)),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
+      // Galereya shisha panel ortidan boshlanadi (iOS 26 uslubi).
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(
         title: Text(s.serviceDetails),
         actions: [
           IconButton(
@@ -246,9 +249,8 @@ class ServiceDetailPage extends StatelessWidget {
         left: AppButton(
           label: s.delete,
           icon: context.appSvgs.trash,
-          variant: AppButtonVariant.dangerSoft,
+          variant: AppButtonVariant.dangerSolid,
           height: 48,
-          radius: 16,
           expand: true,
           onPressed: () async {
             if (await confirmDeleteService(context, service) && context.mounted) context.pop();
@@ -258,7 +260,6 @@ class ServiceDetailPage extends StatelessWidget {
           label: s.edit,
           icon: context.appSvgs.pencil,
           height: 48,
-          radius: 16,
           expand: true,
           onPressed: () => context.push(AppRoutes.serviceForm, extra: service),
         ),
@@ -592,7 +593,10 @@ class _RecentReviewsState extends State<_RecentReviews> {
               const SizedBox(height: 16),
               _ReviewCard(
                 review: review,
-                color: i.isEven ? AppColors.c0EA5E9 : AppColors.cFB923C,
+                // Dizayn (E4.6, 30-noyabr): ko'k avatar #2563EB (tungi #60A5FA).
+                color: i.isEven
+                    ? (context.isDarkMode ? const Color(0xFF60A5FA) : AppColors.c2563EB)
+                    : AppColors.cFB923C,
               ),
             ],
           ],

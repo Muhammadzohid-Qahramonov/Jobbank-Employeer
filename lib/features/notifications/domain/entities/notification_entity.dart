@@ -5,7 +5,7 @@ enum NotificationType {
   /// Tezkor buyurtma so'rovi — qizil ⚡.
   quickOrder,
 
-  /// Yangi (oddiy) buyurtma — ko'k hujjat.
+  /// Yangi (oddiy) buyurtma / buyurtma holati — ko'k hujjat.
   newOrder,
 
   /// Yangi baho — sariq ★.
@@ -22,11 +22,23 @@ enum NotificationType {
 
   /// Profil (MyID) tasdiqlandi — yashil qalqon.
   verified,
+
+  /// Chatdagi yangi xabar — ko'k xabar belgisi.
+  chat,
+
+  /// Boshqa tizim xabarlari (obuna, e'lon va h.k.) — ℹ️.
+  system,
 }
 
 class NotificationEntity extends Equatable {
   final String id;
   final NotificationType type;
+
+  /// Serverdagi aniq tur (`new_order`, `quick_order`, `order_status`,
+  /// `order_cancelled`, `new_review`, `weekly_report`, `schedule_reminder`,
+  /// `profile_verified`, `chat_message`, `system`, ...) — bosilganda qaysi
+  /// sahifa ochilishi shu bo'yicha ([NotificationLinks]).
+  final String kind;
   final String title;
   final String body;
   final DateTime date;
@@ -41,6 +53,7 @@ class NotificationEntity extends Equatable {
   const NotificationEntity({
     required this.id,
     required this.type,
+    this.kind = '',
     required this.title,
     required this.body,
     required this.date,
@@ -49,17 +62,27 @@ class NotificationEntity extends Equatable {
     this.rating,
   });
 
-  NotificationEntity markRead() => NotificationEntity(
+  NotificationEntity markRead() => read ? this : copyWith(read: true);
+
+  NotificationEntity copyWith({bool? read}) => NotificationEntity(
         id: id,
         type: type,
+        kind: kind,
         title: title,
         body: body,
         date: date,
-        read: true,
+        read: read ?? this.read,
         orderNumber: orderNumber,
         rating: rating,
       );
 
   @override
-  List<Object?> get props => [id, type, title, body, date, read, orderNumber, rating];
+  List<Object?> get props => [id, type, kind, title, body, date, read, orderNumber, rating];
 }
+
+/// Bildirishnomalar ro'yxati (1-sahifa) va serverdagi o'qilmaganlar soni
+/// (`unread_count` — 1-sahifadan tashqaridagilar ham).
+typedef NotificationsResult = ({List<NotificationEntity> items, int unreadCount});
+
+/// Real vaqt: yangi yoki yangilangan bildirishnoma va (bo'lsa) o'qilmaganlar soni.
+typedef NotificationLiveEvent = ({NotificationEntity item, int? unreadCount});

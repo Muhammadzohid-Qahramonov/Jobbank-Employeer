@@ -8,15 +8,20 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   NotificationsRepositoryImpl(this._remote);
 
   @override
-  Future<Either<Failure, List<NotificationEntity>>> getNotifications() =>
-      safeCall(_remote.getNotifications);
+  Future<Either<Failure, NotificationsResult>> getNotifications() => safeCall(_remote.getNotifications);
 
   @override
-  Stream<NotificationEntity> watch() => _remote.watch();
+  Stream<NotificationLiveEvent> watch() => _remote.watch();
 
   @override
   Future<Either<Failure, Unit>> markAllRead() => safeCall(() async {
         await _remote.markAllRead();
+        return unit;
+      });
+
+  @override
+  Future<Either<Failure, Unit>> markRead(String id) => safeCall(() async {
+        await _remote.markRead(id);
         return unit;
       });
 }

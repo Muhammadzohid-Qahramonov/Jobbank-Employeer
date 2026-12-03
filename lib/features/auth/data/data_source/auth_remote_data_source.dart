@@ -37,8 +37,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final Dio _dio;
   final AuthTokenStore _tokens;
   final CatalogResolver _catalog;
+  final PushService _push;
 
-  AuthRemoteDataSourceImpl(this._dio, this._tokens, this._catalog);
+  AuthRemoteDataSourceImpl(this._dio, this._tokens, this._catalog, this._push);
 
   /// API telefonni istalgan ko'rinishda qabul qiladi; bir xillik uchun
   /// `998XXXXXXXXX` yuboramiz.
@@ -151,6 +152,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> logout() async {
     if (!StaticMode.enabled && await _tokens.hasToken()) {
+      // Push tokeni shu akkauntdan uziladi (`DELETE /auth/device-token`) —
+      // Bearer token hali bor paytda.
+      await _push.unregister();
       // Internet bo'lmasa ham chiqish to'xtamasligi kerak — xato e'tiborsiz.
       try {
         await _dio.post(ApiConst.logout).timeout(const Duration(seconds: 8));

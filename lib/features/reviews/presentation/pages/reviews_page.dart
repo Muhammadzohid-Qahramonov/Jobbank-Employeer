@@ -38,7 +38,8 @@ class _ReviewsViewState extends State<_ReviewsView> {
   Widget build(BuildContext context) {
     final s = context.s;
     return Scaffold(
-      appBar: AppBar(title: Text(s.ratingAndReviews)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.ratingAndReviews)),
       body: BlocBuilder<ReviewsBloc, ReviewsState>(
         builder: (context, state) {
           final summary = state.summary;
@@ -52,14 +53,14 @@ class _ReviewsViewState extends State<_ReviewsView> {
                 ),
               );
             }
-            return const ReviewsSkeleton();
+            return const BelowAppBar(child: ReviewsSkeleton());
           }
           final reviews = summary.reviews;
           return AppRefresh(
             onRefresh: _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
               children: [
                 RatingSummaryCard(summary: summary),
                 const SizedBox(height: 14),

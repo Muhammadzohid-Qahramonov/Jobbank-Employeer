@@ -121,6 +121,9 @@ abstract class AppSvgs {
   static const String smartphone = '$_path/smartphone.svg';
   static const String shieldCheck = '$_path/shield_check.svg';
   static const String scanFace = '$_path/scan_face.svg';
+  static const String verified = '$_path/verified.svg';
+  static const String clipboardList = '$_path/clipboard_list.svg';
+  static const String tezkor = '$_path/tezkor.svg';
   static const String infoCircle = '$_path/info_circle.svg';
   static const String wifiOff = '$_path/wifi_off.svg';
   static const String roller = '$_path/roller.svg';

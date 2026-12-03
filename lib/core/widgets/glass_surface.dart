@@ -38,6 +38,12 @@ class GlassSurface extends StatelessWidget {
   /// Yaltiroq chegara (navigation bar fonida — yo'q).
   final bool rim;
 
+  /// Butun ilovadagi shisha zichligi: har bir sirtning [opacity] si shunga
+  /// ko'paytiriladi. 0.5 — 50% shaffofroq (iOS 26 dagidek ochiq shisha),
+  /// mijoz ilovasi bilan bir xil. Pastki menyu (`liquidum`) alohida:
+  /// `UstaBottomNav` dagi `GlassDecoration`.
+  static const double density = 0.5;
+
   const GlassSurface({
     super.key,
     required this.child,
@@ -68,6 +74,7 @@ class GlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = context.isDarkMode;
     final base = tint ?? context.color.surface;
+    final fill = base.withValues(alpha: (opacity * density).clamp(0.0, 1.0));
     final radius = circle ? null : borderRadius;
     final shape = circle ? BoxShape.circle : BoxShape.rectangle;
 
@@ -81,13 +88,13 @@ class GlassSurface extends StatelessWidget {
         // kadrda qayta hisoblanmaydi).
         Positioned.fill(
           child: blur <= 0
-              ? ColoredBox(color: base.withValues(alpha: opacity))
+              ? ColoredBox(color: fill)
               : BackdropFilter(
                   filter: ui.ImageFilter.compose(
                     outer: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: ui.TileMode.mirror),
                     inner: ui.ColorFilter.matrix(_saturation(dark ? 1.4 : 1.6)),
                   ),
-                  child: ColoredBox(color: base.withValues(alpha: opacity)),
+                  child: ColoredBox(color: fill),
                 ),
         ),
         // 3. Yuqoridan tushadigan yorug'lik.
@@ -101,7 +108,7 @@ class GlassSurface extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.center,
                   colors: [
-                    AppColors.cFFFFFF.withValues(alpha: dark ? 0.10 : 0.35),
+                    AppColors.cFFFFFF.withValues(alpha: (dark ? 0.10 : 0.35) * density),
                     AppColors.cFFFFFF.withValues(alpha: 0),
                   ],
                 ),
@@ -206,7 +213,7 @@ Future<T?> showGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool isScrollControlled = false,
-  bool useSafeArea = false,
+  bool useSafeArea = true,
   bool useRootNavigator = false,
   bool isDismissible = true,
   bool enableDrag = true,
@@ -232,10 +239,12 @@ Future<T?> showGlassSheet<T>({
     backgroundColor: AppColors.transparent,
     elevation: 0,
     clipBehavior: Clip.none,
-    builder: (sheetContext) => GlassSurface.sheet(
+    // Klaviatura ochilsa butun oyna klaviatura ustiga ko'tariladi ([KeyboardLift]).
+    builder: (sheetContext) => KeyboardLift(
+      child: GlassSurface.sheet(
       borderRadius: BorderRadius.only(topLeft: radius.topLeft, topRight: radius.topRight),
       child: !handle
-          ? builder(sheetContext)
+          ? Builder(builder: builder)
           : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,9 +260,10 @@ Future<T?> showGlassSheet<T>({
                     ),
                   ),
                 ),
-                Flexible(child: builder(sheetContext)),
+                Flexible(child: Builder(builder: builder)),
               ],
             ),
+      ),
     ),
   );
 }

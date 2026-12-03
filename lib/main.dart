@@ -1,11 +1,33 @@
+import 'dart:async';
+
 import 'src.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Push (FCM) — Firebase ishga tushmasa ham ilova ishlayveradi.
+  await PushService.initializeFirebase();
+  // FCM token konsolga chiqariladi — ilova ochilishini kutdirmaydi.
+  unawaited(_printFcmToken());
   await configureDependencies();
+  // Push tinglovchilari ilova ochilishi bilanoq (login sahifasida ham) —
+  // ochiq ilovada kelgan push konsolda `[Push] foreground: ...` bo'lib ko'rinadi.
+  unawaited(sl<PushService>().start());
   // Liquid Glass tab bar shaderlarini oldindan yuklash (mijoz ilovasidagi kabi).
   await UstaBottomNav.precache();
   runApp(const MainApp());
+}
+
+/// FCM tokenni konsolga ko'zga tashlanadigan qilib chiqaradi (faqat debug):
+/// Firebase konsolidan test push yuborish va backenddagi token bilan
+/// solishtirish uchun. iOS simulyatorida APNs yo'q — token chiqmaydi.
+Future<void> _printFcmToken() async {
+  if (!kDebugMode) return;
+  final token = await PushService.fetchToken();
+  debugPrint('');
+  debugPrint('==================== FCM TOKEN ====================');
+  debugPrint(token ?? "olinmadi (yuqoridagi [Push] xabariga qarang)");
+  debugPrint('===================================================');
+  debugPrint('');
 }
 
 class MainApp extends StatelessWidget {
@@ -35,6 +57,8 @@ class MainApp extends StatelessWidget {
         BlocProvider(create: (_) => _start(sl<NotificationsBloc>(), const NotificationsStarted())),
         // Chatdagi o'qilmagan xabarlar (AppBar va pastki menyu belgisi).
         BlocProvider(create: (_) => sl<ChatUnreadBloc>()),
+        // Push-bildirishnomalar (FCM): token, ilova ichidagi xabar, bosilganda sahifa.
+        BlocProvider(create: (_) => sl<PushBloc>()),
       ],
       // Maxsus toastlar (AppToast) uchun.
       child: ToastificationWrapper(
@@ -49,9 +73,23 @@ class MainApp extends StatelessWidget {
                   darkTheme: AppTheme.dark,
                   themeMode: themeState.themeMode,
                   routerConfig: sl<AppRouter>().router,
-                  builder: (context, child) => AppLocaleScope(
-                    lang: languageState.languageCode,
-                    child: child ?? const SizedBox.shrink(),
+                  builder: (context, child) => BlocListener<LanguageBloc, LanguageState>(
+                    // Til o'zgardi — push matnlari shu tilda kelishi uchun
+                    // token yangi `lang` bilan serverga qayta yuboriladi.
+                    listenWhen: (previous, current) => previous.languageCode != current.languageCode,
+                    listener: (_, _) => sl<PushService>().languageChanged(),
+                    child: AppLocaleScope(
+                      lang: languageState.languageCode,
+                      // Matn maydonidan tashqariga (bo'sh joyga, matnga, rasmga)
+                      // bosilsa klaviatura yopiladi — butun ilova: sahifalar,
+                      // bottom sheet va dialoglar. Tugma va boshqa maydonlar
+                      // o'z bosilishini oladi (ular ustun).
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
                 );
               },

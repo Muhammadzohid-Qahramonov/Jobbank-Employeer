@@ -14,35 +14,23 @@ class NotificationTile extends StatelessWidget {
 
   const NotificationTile({super.key, required this.item, this.onTap, this.onAction});
 
-  (String, Color) _visual(BuildContext context) {
-    final c = context.color;
-    final svgs = context.appSvgs;
-    return switch (item.type) {
-      NotificationType.quickOrder => (svgs.lightning, c.danger),
-      NotificationType.newOrder => (svgs.clipboardCheck, c.primary),
-      NotificationType.rating => (svgs.starBold, AppColors.cF59E0B),
-      NotificationType.cancelled => (svgs.closeSmall, c.danger),
-      NotificationType.report => (svgs.graph, AppColors.c16A34A),
-      NotificationType.schedule => (svgs.calendar, c.primary),
-      NotificationType.verified => (svgs.shieldDoneBold, AppColors.c16A34A),
-    };
-  }
-
-  /// Amal tugmasi: (ikonka, matn).
+  /// Amal tugmasi: (ikonka, matn) — faqat yangi so'rov va haftalik hisobotda.
   (String, String)? _action(BuildContext context) {
     final s = context.s;
-    return switch (item.type) {
-      NotificationType.quickOrder || NotificationType.newOrder => (context.appSvgs.zap, s.viewRequest),
-      NotificationType.report => (context.appSvgs.barChart, s.viewReport),
-      _ => null,
-    };
+    final kind = item.kind;
+    final isRequest = kind.isEmpty
+        ? item.type == NotificationType.quickOrder || item.type == NotificationType.newOrder
+        : const {'new_order', 'quick_order', 'tezkor_order'}.contains(kind);
+    if (isRequest) return (context.appSvgs.tezkor, s.viewRequest); // Dizayn (E8.3, 30-noyabr): to'la chaqmoq.
+    if (item.type == NotificationType.report) return (context.appSvgs.graph, s.viewReport);
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final c = context.color;
-    final (icon, color) = _visual(context);
+    final (icon, color) = NotificationVisual.of(context, item.type);
     final action = _action(context);
     final unread = !item.read;
     final rating = item.rating;

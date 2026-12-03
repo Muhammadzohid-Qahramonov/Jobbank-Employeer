@@ -20,9 +20,10 @@ class ServiceAddedPage extends StatelessWidget {
     final s = context.s;
     final c = context.color;
     return Scaffold(
-      appBar: AppBar(),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 40, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 40 + UstaAppBar.topInset(context), 16, 24),
         children: [
           Center(
             child: Container(
@@ -160,7 +161,6 @@ class ServiceAddedPage extends StatelessWidget {
             label: s.goToMyServices,
             icon: context.appSvgs.briefcase,
             height: 48,
-            radius: 16,
             expand: true,
             onPressed: () => _toMyServices(context),
           ),
@@ -168,9 +168,8 @@ class ServiceAddedPage extends StatelessWidget {
           AppButton(
             label: s.addAnotherService,
             icon: context.appSvgs.plusLine,
-            variant: AppButtonVariant.secondary,
+            variant: AppButtonVariant.outline,
             height: 48,
-            radius: 16,
             expand: true,
             onPressed: () => context.pushReplacement(AppRoutes.serviceForm),
           ),

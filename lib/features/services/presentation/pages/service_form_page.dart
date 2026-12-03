@@ -189,9 +189,10 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     const max = AppConstants.maxServicePhotos;
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isNew ? s.newService : s.editService)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(_isNew ? s.newService : s.editService)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
         children: [
           CategoryPickerField(value: _kind, onTap: _pickCategory),
           const SizedBox(height: 16),

@@ -143,15 +143,14 @@ class _RegisterViewState extends State<_RegisterView> {
             if (!didPop) _back(step);
           },
           child: Scaffold(
-            appBar: AppBar(
+            extendBodyBehindAppBar: true,
+            appBar: UstaAppBar(
               title: Text(titles[step]),
-              leading: IconButton(
-                icon: AppSvgIcon(context.appSvgs.arrowLeft),
-                onPressed: () => _back(step),
-              ),
+              // Qadamlar orasida orqaga (birinchi qadamda — sahifadan chiqish).
+              onBack: () => _back(step),
             ),
             body: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
               children: [
                 StepHeader(step: step + 1, total: RegisterBloc.stepsCount, label: labels[step]),
                 SizedBox(height: step == 0 ? 18 : 16),
@@ -186,9 +185,9 @@ class _MyIdIntro extends StatelessWidget {
     final s = context.s;
     final c = context.color;
     final steps = [
-      (context.appSvgs.smartphone, s.myIdStep1),
+      (context.appSvgs.calling, s.myIdStep1),
       (context.appSvgs.scanFace, s.myIdStep2),
-      (context.appSvgs.userCheck, s.myIdStep3),
+      (context.appSvgs.verified, s.myIdStep3),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,8 +268,8 @@ class _MyIdConfirmed extends StatelessWidget {
     final c = context.color;
     final rows = [
       (context.appSvgs.userRound, s.fullNameLabel, person.fullName),
-      (context.appSvgs.cake, s.birthDate, person.birthDate),
-      (context.appSvgs.phoneLine, s.phoneNumber, PhoneUtils.display(person.phone)),
+      (context.appSvgs.calendar, s.birthDate, person.birthDate),
+      (context.appSvgs.calling, s.phoneNumber, PhoneUtils.display(person.phone)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,7 +322,7 @@ class _MyIdConfirmed extends StatelessWidget {
                       ],
                     ),
                   ),
-                  AppSvgIcon(context.appSvgs.circleCheck, size: 18, color: c.success),
+                  AppSvgIcon(context.appSvgs.verified, size: 18, color: c.success),
                 ],
               ),
           ],
@@ -399,7 +398,7 @@ class _ProfessionStep extends StatelessWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          AppSvgIcon(context.appSvgs.circleCheck, size: 14, color: c.success),
+                          AppSvgIcon(context.appSvgs.verified, size: 14, color: c.success),
                           const SizedBox(width: 4),
                           Text(
                             s.verifiedByMyId,
@@ -607,7 +606,6 @@ class _FullNameSheetState extends State<_FullNameSheet> {
           label: s.continueText,
           icon: context.appSvgs.check,
           height: 48,
-          radius: 16,
           expand: true,
           onPressed: valid ? () => Navigator.of(context).pop(_name.text.trim()) : null,
         ),

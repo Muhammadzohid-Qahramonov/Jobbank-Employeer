@@ -2,10 +2,15 @@ import '../../../../src2.dart';
 import '../../../../src.dart';
 
 abstract interface class NotificationsRepository {
-  Future<Either<Failure, List<NotificationEntity>>> getNotifications();
+  /// Bildirishnomalar (yangilari birinchi) va o'qilmaganlar soni.
+  Future<Either<Failure, NotificationsResult>> getNotifications();
 
+  /// Barchasini o'qilgan deb belgilash.
   Future<Either<Failure, Unit>> markAllRead();
 
-  /// Real vaqt: yangi bildirishnoma (ilova ochiq paytda).
-  Stream<NotificationEntity> watch();
+  /// Bittasini o'qilgan deb belgilash.
+  Future<Either<Failure, Unit>> markRead(String id);
+
+  /// Real vaqt: yangi / yangilangan bildirishnoma (ilova ochiq paytda).
+  Stream<NotificationLiveEvent> watch();
 }

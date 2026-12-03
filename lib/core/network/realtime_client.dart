@@ -39,6 +39,32 @@ class RealtimeClient {
   /// ekranlar ma'lumotni bir marta qayta oladi.
   final StreamController<void> _reconnected = StreamController<void>.broadcast();
 
+  // ---- Qizishga qarshi cheklovlar ----
+
+  /// Ulanish xatosidan keyingi kutish: 3 s dan boshlab har safar 2 baravar,
+  /// eng ko'pi 60 s (ulanish tiklangach yana 3 s). Avval har 3 soniyada
+  /// cheksiz urinardi — internet yo'q / server uzib tursa telefon tinmay ishlardi.
+  static const Duration _retryMin = Duration(seconds: 3);
+  static const Duration _retryMax = Duration(seconds: 60);
+  Duration _retryDelay = _retryMin;
+  Timer? _retryTimer;
+
+  /// "Qayta ulandi" xabari ko'pi bilan [_reconnectGap] da bir marta: har bir
+  /// xabarda 5 ta ekran ma'lumotni serverdan qayta oladi. Ulanish uzilib-
+  /// ulanib tursa (har 3 s) — bu so'rovlar bo'roni edi.
+  static const Duration _reconnectGap = Duration(seconds: 20);
+  DateTime? _lastReconnected;
+  Timer? _reconnectTimer;
+
+  /// Sozlama bir vaqtda bir marta so'raladi; olinmasa 60 s qayta so'ralmaydi
+  /// (har bir kanal obunasi alohida `GET /websocket/config` yubormasin).
+  Future<_Config?>? _configLoading;
+  DateTime? _configFailedAt;
+
+  static void _log(String message) {
+    if (kDebugMode) debugPrint('[Realtime] $message');
+  }
+
   Stream<void> get reconnected => _reconnected.stream;
 
   /// Ustaning `users.id` si (`channels.provider` → `provider.123`).
@@ -88,9 +114,20 @@ class RealtimeClient {
     return controller.stream;
   }
 
-  Future<_Config?> _loadConfig() async {
+  Future<_Config?> _loadConfig() {
     final cached = _config;
-    if (cached != null) return cached;
+    if (cached != null) return Future.value(cached);
+    final failedAt = _configFailedAt;
+    if (failedAt != null && DateTime.now().difference(failedAt) < const Duration(seconds: 60)) {
+      return Future.value(null);
+    }
+    return _configLoading ??= _fetchConfig().then((config) {
+      _configFailedAt = config == null ? DateTime.now() : null;
+      return config;
+    }).whenComplete(() => _configLoading = null);
+  }
+
+  Future<_Config?> _fetchConfig() async {
     if (StaticMode.enabled || !await _tokens.hasToken()) return null;
     try {
       final response = await _dio.get(ApiConst.websocketConfig).timeout(const Duration(seconds: 10));
@@ -180,8 +217,15 @@ class RealtimeClient {
     client = PusherChannelsClient.websocket(
       options: options,
       connectionErrorHandler: (exception, trace, refresh) {
-        // Internet yo'qolsa — 3 soniyadan keyin qayta urinadi.
-        Future<void>.delayed(const Duration(seconds: 3), () {
+        // Internet yo'qolsa / server uzsa — kutish har safar 2 baravar
+        // uzayadi (3 → 6 → 12 … 60 s). Bitta kutish yetarli.
+        if (_retryTimer?.isActive ?? false) return;
+        final delay = _retryDelay;
+        final next = _retryDelay * 2;
+        _retryDelay = next > _retryMax ? _retryMax : next;
+        _log('ulanish xatosi ($exception) — ${delay.inSeconds} s dan keyin qayta');
+        _retryTimer = Timer(delay, () {
+          _retryTimer = null;
           if (identical(_client, client)) refresh();
         });
       },
@@ -193,11 +237,32 @@ class RealtimeClient {
       for (final shared in _channels.values) {
         shared.channel.subscribeIfNotUnsubscribed();
       }
-      if (_connectedOnce) _reconnected.add(null);
+      _retryDelay = _retryMin;
+      if (_connectedOnce) {
+        _log('qayta ulandi');
+        _notifyReconnected();
+      }
       _connectedOnce = true;
     });
     unawaited(client.connect());
     return client;
+  }
+
+  /// [_reconnected] — ko'pi bilan [_reconnectGap] da bir marta; oraliqda
+  /// kelganlari bitta kechiktirilgan xabarga birlashadi.
+  void _notifyReconnected() {
+    final now = DateTime.now();
+    final last = _lastReconnected;
+    if (last == null || now.difference(last) >= _reconnectGap) {
+      _lastReconnected = now;
+      _reconnected.add(null);
+      return;
+    }
+    _reconnectTimer ??= Timer(_reconnectGap - now.difference(last), () {
+      _reconnectTimer = null;
+      _lastReconnected = DateTime.now();
+      if (!_reconnected.isClosed) _reconnected.add(null);
+    });
   }
 
   void _release(String channelName) {
@@ -215,6 +280,12 @@ class RealtimeClient {
     _client?.dispose();
     _client = null;
     _config = null;
+    _configFailedAt = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryDelay = _retryMin;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
   }
 
   static Map<String, dynamic>? _decode(dynamic data) {

@@ -35,9 +35,10 @@ class _WorkAreaPageState extends State<WorkAreaPage> {
       (b) => b.state.saveStatus == RequestStatus.loading,
     );
     return Scaffold(
-      appBar: AppBar(title: Text(s.workArea)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.workArea)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
         children: [
           Text(
             s.workAreaHint,

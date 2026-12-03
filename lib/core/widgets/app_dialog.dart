@@ -103,8 +103,13 @@ class AppDialog extends StatelessWidget {
     final color = toneColor(context, tone);
     final dark = context.isDarkMode;
     final media = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(24, media.padding.top + 24, 24, media.padding.bottom + 24),
+    // Klaviatura ochilsa dialog uning ustiga ko'tariladi (matn maydoni
+    // klaviatura ostida qolmaydi); balandligi yetmasa — ichi aylantiriladi.
+    final bottom = media.viewInsets.bottom > media.padding.bottom ? media.viewInsets.bottom : media.padding.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      padding: EdgeInsets.fromLTRB(24, media.padding.top + 24, 24, bottom + 24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),

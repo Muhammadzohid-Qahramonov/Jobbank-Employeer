@@ -48,20 +48,17 @@ class _OrdersPageState extends State<OrdersPage> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(
         title: Text(s.orders),
-        // Qidiruv — chapda, xabarlar — o'ngda.
-        leadingWidth: 60,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 4),
-          child: IconButton(
-            tooltip: s.search,
-            icon: AppSvgIcon(_searching ? context.appSvgs.closeSmall : context.appSvgs.search),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              _query = '';
-            }),
-          ),
+        // Qidiruv — chapda (shisha doira), xabarlar — o'ngda (shisha kapsula).
+        leading: IconButton(
+          tooltip: s.search,
+          icon: AppSvgIcon(_searching ? context.appSvgs.closeSmall : context.appSvgs.search),
+          onPressed: () => setState(() {
+            _searching = !_searching;
+            _query = '';
+          }),
         ),
         actions: [
           // Suhbatlar ro'yxati (mijozlar bilan chatlar).
@@ -89,12 +86,14 @@ class _OrdersPageState extends State<OrdersPage> {
       body: BlocBuilder<OrdersBloc, OrdersState>(
         builder: (context, state) {
           if (state.status == RequestStatus.loading && state.orders.isEmpty) {
-            return const OrdersSkeleton();
+            return const BelowAppBar(child: OrdersSkeleton());
           }
           if (state.status == RequestStatus.failure && state.orders.isEmpty) {
-            return ErrorView(
-              message: state.error ?? s.errorGeneric,
-              onRetry: () => context.read<OrdersBloc>().add(const OrdersRefreshed()),
+            return BelowAppBar(
+              child: ErrorView(
+                message: state.error ?? s.errorGeneric,
+                onRetry: () => context.read<OrdersBloc>().add(const OrdersRefreshed()),
+              ),
             );
           }
 
@@ -151,7 +150,7 @@ class _OrdersPageState extends State<OrdersPage> {
             ),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 16 + bottomInset),
               children: children,
             ),
           );

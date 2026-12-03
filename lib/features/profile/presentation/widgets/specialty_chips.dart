@@ -297,7 +297,6 @@ class _ExperienceYearsSheetState extends State<ExperienceYearsSheet> {
         AppButton(
           label: s.save,
           height: 48,
-          radius: 16,
           expand: true,
           onPressed: _value == null ? null : _submit,
         ),
@@ -363,16 +362,14 @@ class _ExperiencePickerSheetState extends State<ExperiencePickerSheet> {
         SheetButtonsRow(
           left: AppButton(
             label: s.cancel,
-            variant: AppButtonVariant.neutral,
+            variant: AppButtonVariant.outline,
             height: 48,
-            radius: 14,
             onPressed: () => Navigator.of(context).pop(),
           ),
           right: AppButton(
             label: s.save,
             icon: context.appSvgs.check,
             height: 48,
-            radius: 14,
             onPressed: _save,
           ),
         ),

@@ -109,9 +109,10 @@ class _OtpViewState extends State<_OtpView> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(s.confirmation)),
+        extendBodyBehindAppBar: true,
+        appBar: UstaAppBar(title: Text(s.confirmation)),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          padding: EdgeInsets.fromLTRB(24, 24 + UstaAppBar.topInset(context), 24, 24),
           children: [
             Align(
               alignment: Alignment.centerLeft,

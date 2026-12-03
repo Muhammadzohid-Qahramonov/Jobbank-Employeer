@@ -85,7 +85,7 @@ abstract class ApiConst {
   /// Bildirishnomalar.
   static const String notifications = "$provider/notifications";
   static const String notificationsReadAll = "$provider/notifications/mark-all-read";
-  static String notificationRead(int id) => "$provider/notifications/$id/read";
+  static String notificationRead(String id) => "$provider/notifications/$id/read";
 
   // ==================== TEZKOR BUYURTMALAR (usta) ====================
   static const String quickOrders = "$mobileApi/tezkor/orders";

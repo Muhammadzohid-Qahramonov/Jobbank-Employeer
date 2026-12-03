@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/services.dart';
-import 'package:liquidum/liquidum.dart' show GlassTabBar, GlassTabItem;
+import 'package:liquidum/liquidum.dart'
+    show GlassDecoration, GlassFill, GlassTabBar, GlassTabItem;
 
 import '../../../../src.dart';
 
@@ -8,8 +10,12 @@ import '../../../../src.dart';
 ///
 /// * Bosh sahifa · Buyurtmalar · [bo'sh] · Daromad · Profil — bitta shisha
 ///   kapsulada;
-/// * "+" Yangi xizmat — o'rtadagi bo'sh slot ustida katta alohida shisha
-///   doira ([_QuickOrb]), bardan [_orbRise] pt yuqoriga chiqib turadi.
+/// * "+" Yangi xizmat — bar o'rtasidagi katta alohida shisha doira
+///   ([_QuickOrb]), bardan [_orbRise] pt yuqoriga chiqib turadi. Mijoz
+///   ilovasidagi ⚡ Tezkor tugmasi bilan bir xil ishlaydi: doira ostida bar'da
+///   haqiqiy "+" tabi bor. Barmoq bar bo'ylab surilsa doira yashirinadi va
+///   linza "+" ikonkasi ustidan o'tadi; linzani o'rtada qo'yib yuborish ham
+///   (doirani bosish kabi) yangi xizmat sahifasini ochadi.
 ///
 /// [currentIndex] va [onTap] — menyu indekslari:
 /// 0 Bosh · 1 Buyurtmalar · 2 "+" Yangi xizmat · 3 Daromad · 4 Profil.
@@ -53,6 +59,12 @@ class _UstaBottomNavState extends State<UstaBottomNav> {
   /// paytida shadersiz bar ko'rsatiladi, o'tish tugashi bilan liquid glass
   /// bar yangi kalit bilan qaytadan quriladi.
   int _generation = 0;
+
+  /// Barmoq bar bo'ylab surilmoqda (linza harakatda). Shu payt "+" doirasi
+  /// yashirinadi — linza o'rtadagi "+" tab ustidan o'tadi. Faqat doira qayta
+  /// chiziladi (butun menyu emas).
+  final _barDrag = ValueNotifier<bool>(false);
+  Offset? _dragStart;
   Animation<double>? _animation;
   Animation<double>? _secondary;
   bool _wasSettled = true;
@@ -93,7 +105,13 @@ class _UstaBottomNavState extends State<UstaBottomNav> {
   void dispose() {
     _animation?.removeStatusListener(_onStatus);
     _secondary?.removeStatusListener(_onStatus);
+    _barDrag.dispose();
     super.dispose();
+  }
+
+  void _endDrag() {
+    _dragStart = null;
+    _barDrag.value = false;
   }
 
   /// "+" ham (doira yoki linzani o'rtada qo'yib yuborish), tablar ham shu
@@ -128,13 +146,14 @@ class _UstaBottomNavState extends State<UstaBottomNav> {
     final items = <_NavItem>[
       _NavItem(context.appSvgs.home, context.appSvgs.homeBold, s.home),
       _NavItem(context.appSvgs.document, context.appSvgs.document, s.orders, badge: badge),
-      const _NavItem('', '', ''), // "+" — doira ostidagi bo'sh slot.
+      // "+" — odatda ustini katta doira yopib turadi; linza surilganda doira
+      // yashirinadi va linza shu ikonka ustidan o'tadi.
+      _NavItem(context.appSvgs.plusLine, context.appSvgs.plusLine, ''),
       _NavItem(context.appSvgs.graph, context.appSvgs.graph, s.earnings),
       _NavItem(context.appSvgs.profile, context.appSvgs.profileBold, s.profile),
     ];
 
     Widget icon(String path) => AppSvgIcon(path, size: 24);
-    const blank = SizedBox(width: 24, height: 24);
 
     // Sahifa o'tishi paytida shaderli bar chizilmaydi: u orqa fonni ekran
     // koordinatalarida o'qiydi, sahifa esa siljib turadi — bar buziladi.
@@ -151,11 +170,27 @@ class _UstaBottomNavState extends State<UstaBottomNav> {
             brightness: dark ? Brightness.dark : Brightness.light,
             adaptive: false,
             selectedColor: c.primary,
+            badgeColor: c.danger,
+            // Shisha UIKit'nikidan 50% shaffofroq (mijoz ilovasi bilan bir xil):
+            // o'zining oq/qora pardasi o'rniga xiralashtirilgan fon ustidan
+            // yarim zichlikdagi rang.
+            glass: GlassDecoration(
+              color: (dark ? const Color(0xFF1C1C1E) : AppColors.cFFFFFF)
+                  .withValues(alpha: dark ? 0.25 : 0.30),
+              fill: GlassFill.paint,
+            ),
             labelStyle: const TextStyle(fontFamily: AppTextStyles.fontFamily),
             items: [
               for (var i = 0; i < items.length; i++)
                 i == _quick
-                    ? const GlassTabItem(icon: blank, label: '')
+                    // Rangi doiradagi "+" bilan bir xil — linza ostida ham
+                    // o'zgarmaydi.
+                    ? GlassTabItem(
+                        icon: icon(items[i].icon),
+                        label: '',
+                        selectedColor: c.primary,
+                        unselectedColor: c.primary,
+                      )
                     : GlassTabItem(
                         icon: icon(items[i].icon),
                         selectedIcon: icon(items[i].selectedIcon),
@@ -174,14 +209,48 @@ class _UstaBottomNavState extends State<UstaBottomNav> {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Positioned(left: 0, right: 0, bottom: 0, height: _barHeight, child: bar),
+            // Alohida qatlamlar: bar har kadrda qayta chizilganda doira
+            // chizilmaydi (va aksincha).
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: _barHeight,
+              child: Listener(
+                onPointerDown: (e) => _dragStart = e.position,
+                onPointerMove: (e) {
+                  final start = _dragStart;
+                  if (start != null && (e.position.dx - start.dx).abs() > kTouchSlop) {
+                    _barDrag.value = true;
+                  }
+                },
+                onPointerUp: (_) => _endDrag(),
+                onPointerCancel: (_) => _endDrag(),
+                child: RepaintBoundary(child: bar),
+              ),
+            ),
             Align(
               alignment: Alignment.topCenter,
-              child: _QuickOrb(
-                label: s.newShort,
-                // Rang o'zgarmagan — avvalgidek brend rangi.
-                icon: AppSvgIcon(context.appSvgs.plusLine, size: 30, color: c.primary),
-                onTap: () => _select(_quick),
+              // Linza surilganda doira bir zumda yashirinadi (animatsiyasiz:
+              // liquid glass bar o'zi har kadrda chiziladi, ustiga qo'shimcha
+              // animatsiya qotish berardi). O'lchami saqlanadi — joy siljimaydi.
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _barDrag,
+                builder: (context, dragging, orb) => Visibility(
+                  visible: !dragging,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: orb!,
+                ),
+                child: RepaintBoundary(
+                  child: _QuickOrb(
+                    label: s.newShort,
+                    // Rang o'zgarmagan — avvalgidek brend rangi.
+                    icon: AppSvgIcon(context.appSvgs.plusLine, size: 30, color: c.primary),
+                    onTap: () => _select(_quick),
+                  ),
+                ),
               ),
             ),
           ],
@@ -238,10 +307,13 @@ class _QuickOrbState extends State<_QuickOrb> {
           scale: _down ? 79 / _QuickOrb.size : 1,
           duration: Duration(milliseconds: _down ? 220 : 380),
           curve: _down ? Curves.easeOutCubic : Curves.easeOutBack,
+          // Mijoz ilovasi bilan bir xil. Xiralashtirishsiz (BackdropFilter
+          // yo'q): doira liquid glass bar ustida turadi va bar har kadrda
+          // qayta chiziladi — blur har kadrda qayta hisoblanib, qotish berardi.
           child: GlassSurface(
             circle: true,
-            opacity: dark ? 0.55 : 0.72,
-            blur: 12,
+            opacity: dark ? 0.72 : 0.86,
+            blur: 0,
             child: SizedBox.square(
               dimension: _QuickOrb.size,
               child: Center(child: widget.icon),
@@ -298,14 +370,18 @@ class _StaticGlassBar extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Badge(
-                              isLabelVisible: items[i].badge != null,
-                              label: Text(items[i].badge ?? ''),
-                              child: AppSvgIcon(
-                                i == selected ? items[i].selectedIcon : items[i].icon,
-                                size: 24,
-                                color: i == selected ? selectedColor : normal,
-                              ),
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                AppSvgIcon(
+                                  i == selected ? items[i].selectedIcon : items[i].icon,
+                                  size: 24,
+                                  color: i == selected ? selectedColor : normal,
+                                ),
+                                if (items[i].badge case final badge?)
+                                  // GlassTabBar badge'i bilan bir xil joy va o'lcham.
+                                  Positioned(left: 19, top: -6, child: _Badge(text: badge)),
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -326,6 +402,35 @@ class _StaticGlassBar extends StatelessWidget {
                       ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// O'tish paytidagi bar badge'i — liquidum `TabBadge` kabi (20 pt kapsula,
+/// oq 12 pt yozuv), mijoz ilovasi bilan bir xil.
+class _Badge extends StatelessWidget {
+  final String text;
+
+  const _Badge({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 20),
+      height: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(color: context.color.danger, shape: const StadiumBorder()),
+      child: Text(
+        text,
+        maxLines: 1,
+        style: const TextStyle(
+          fontSize: 12,
+          height: 1,
+          fontWeight: FontWeight.w500,
+          color: AppColors.cFFFFFF,
         ),
       ),
     );

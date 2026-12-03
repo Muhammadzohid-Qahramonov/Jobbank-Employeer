@@ -29,6 +29,9 @@ class AppRefresh extends StatelessWidget {
     final c = context.color;
     return RefreshIndicator(
       onRefresh: onRefresh,
+      // Shisha AppBar ostida (`extendBodyBehindAppBar`) — indikator panel
+      // ostidan chiqadi.
+      edgeOffset: MediaQuery.paddingOf(context).top,
       color: c.primary,
       backgroundColor: c.surface,
       child: child,

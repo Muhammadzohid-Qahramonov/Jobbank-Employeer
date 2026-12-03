@@ -223,6 +223,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i603.Dio>(),
         gh<_i603.AuthTokenStore>(),
         gh<_i603.CatalogResolver>(),
+        gh<_i603.PushService>(),
       ),
     );
     gh.lazySingleton<_i466.WorkRemoteDataSource>(
@@ -360,6 +361,11 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i603.NotificationsRepository>(),
       ),
     );
+    gh.lazySingleton<_i323.MarkNotificationReadUseCase>(
+      () => _i323.MarkNotificationReadUseCase(
+        gh<_i603.NotificationsRepository>(),
+      ),
+    );
     gh.lazySingleton<_i603.ReviewsRepository>(
       () => _i1030.ReviewsRepositoryImpl(gh<_i603.ReviewsRemoteDataSource>()),
     );
@@ -457,6 +463,7 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i932.NotificationsBloc(
         gh<_i603.GetNotificationsUseCase>(),
         gh<_i603.MarkNotificationsReadUseCase>(),
+        gh<_i603.MarkNotificationReadUseCase>(),
         gh<_i603.WatchNotificationsUseCase>(),
         gh<_i603.WatchRealtimeReconnectUseCase>(),
       ),
@@ -470,6 +477,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i689.GetDashboardUseCase>(
       () => _i689.GetDashboardUseCase(gh<_i603.HomeRepository>()),
     );
+    gh.lazySingleton<_i603.PushService>(
+      () => _i603.PushService(gh<_i603.Dio>(), gh<_i603.AuthTokenStore>()),
+    );
+    gh.factory<_i603.PushBloc>(() => _i603.PushBloc(gh<_i603.PushService>()));
     gh.lazySingleton<_i603.ReportLocationUseCase>(
       () => _i603.ReportLocationUseCase(gh<_i603.HomeRepository>()),
     );

@@ -110,9 +110,10 @@ class _FinishOrderPageState extends State<FinishOrderPage> {
         final duration = order.workDuration ?? Duration.zero;
 
         return Scaffold(
-          appBar: AppBar(title: Text(s.finishWork)),
+          extendBodyBehindAppBar: true,
+          appBar: UstaAppBar(title: Text(s.finishWork)),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
             children: [
               AppCard(
                 child: Column(

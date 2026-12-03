@@ -104,25 +104,11 @@ class _ChatViewState extends State<_ChatView> {
     final quickReplies = [s.replyOnTheWay, s.replyFiveMinutes, s.replyArrived];
 
     return Scaffold(
-      appBar: AppBar(
+      // Xabarlar shisha panel ortidan o'tadi; "orqaga" — shisha doira.
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(
         centerTitle: false,
         titleSpacing: 10,
-        // Dizayn E3.8: chap va o'ngda 16 bo'shliq, 40×40 dumaloq "orqaga".
-        automaticallyImplyLeading: false,
-        leadingWidth: 56,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
-          child: Center(
-            child: CircleIconButton(
-              icon: context.appSvgs.arrowLeft,
-              color: c.textPrimary,
-              background: c.surfaceSecondary,
-              size: 40,
-              iconSize: 20,
-              onTap: () => Navigator.of(context).maybePop(),
-            ),
-          ),
-        ),
         title: Row(
           children: [
             InitialsAvatar(
@@ -154,15 +140,10 @@ class _ChatViewState extends State<_ChatView> {
         ),
         actions: [
           if (order != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 10, right: 16),
-              child: CircleIconButton(
-                icon: context.appSvgs.calling,
-                color: c.success,
-                size: 40,
-                iconSize: 20,
-                onTap: () => OrderActions.callClient(context, order),
-              ),
+            IconButton(
+              tooltip: s.call,
+              icon: AppSvgIcon(context.appSvgs.calling, size: 22, color: c.success),
+              onPressed: () => OrderActions.callClient(context, order),
             ),
         ],
       ),
@@ -171,14 +152,14 @@ class _ChatViewState extends State<_ChatView> {
         listener: (context, state) => _onMessagesChanged(state),
         builder: (context, state) {
           if (state.status == RequestStatus.loading && state.messages.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const BelowAppBar(child: Center(child: CircularProgressIndicator()));
           }
           if (!_initialized && state.status == RequestStatus.success) {
             _seen.addAll(state.messages.map((m) => m.viewKey));
           }
           return ListView(
             controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 16),
             children: [
               for (final message in state.messages)
                 _MessageAppear(

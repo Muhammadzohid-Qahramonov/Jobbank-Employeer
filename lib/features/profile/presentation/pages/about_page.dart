@@ -94,9 +94,10 @@ class _AboutPageState extends State<AboutPage> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.aboutUs)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.aboutUs)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
         children: [
           Container(
             padding: const EdgeInsets.all(20),

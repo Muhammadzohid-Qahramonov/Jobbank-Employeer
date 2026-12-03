@@ -30,7 +30,8 @@ class RegionSheet extends StatefulWidget {
   const RegionSheet({super.key, required this.current});
 
   static Future<String?> show(BuildContext context, String current) {
-    return showModalBottomSheet<String>(
+    // Liquid Glass sheet (mijoz ilovasidagi kabi).
+    return showGlassSheet<String>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,

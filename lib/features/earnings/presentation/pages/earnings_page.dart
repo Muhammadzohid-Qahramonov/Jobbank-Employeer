@@ -22,7 +22,8 @@ class _EarningsView extends StatelessWidget {
     final c = context.color;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(
         title: Text(s.earnings),
         actions: [
           IconButton(
@@ -49,7 +50,7 @@ class _EarningsView extends StatelessWidget {
             ),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 16 + bottomInset),
               children: [
                 EarningsPeriodTabs(
                   value: state.period,

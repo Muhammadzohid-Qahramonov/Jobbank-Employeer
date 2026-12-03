@@ -74,7 +74,7 @@ class ProfilePage extends StatelessWidget {
                   ProfileMenuGroup(
                     children: [
                       ProfileMenuTile(
-                        icon: svgs.userRoundPen,
+                        icon: svgs.userRound,
                         title: s.personalInfo,
                         onTap: () => context.push(AppRoutes.editProfile),
                       ),
@@ -96,7 +96,7 @@ class ProfilePage extends StatelessWidget {
                         onTap: () => context.push(AppRoutes.schedule),
                       ),
                       ProfileMenuTile(
-                        icon: svgs.mapPin,
+                        icon: svgs.map,
                         title: s.workArea,
                         subtitle: Regions.bySlug(work.regionSlug).nameOf(context.lang),
                         onTap: () => context.push(AppRoutes.workArea),
@@ -284,7 +284,7 @@ class _ProfileHeader extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            AppSvgIcon(context.appSvgs.badgeCheck, size: 12, color: c.success),
+                            AppSvgIcon(context.appSvgs.verified, size: 12, color: c.success),
                             const SizedBox(width: 4),
                             Text(
                               s.verifiedUpper,
@@ -326,7 +326,7 @@ class _QuickCards extends StatelessWidget {
         Expanded(
           child: _GradientCard(
             colors: const [AppColors.c3B82F6, AppColors.c1D4ED8],
-            icon: context.appSvgs.clipboardCheck,
+            icon: context.appSvgs.clipboardList,
             onTap: () => context.go(AppRoutes.orders),
             title: s.completedOrdersTitle,
             bottom: Text(
@@ -345,7 +345,7 @@ class _QuickCards extends StatelessWidget {
         Expanded(
           child: _GradientCard(
             colors: const [Color(0xFF4AA8F8), Color(0xFF93CDFC)],
-            icon: context.appSvgs.starLine,
+            icon: context.appSvgs.starBold,
             onTap: () => context.push(AppRoutes.reviews),
             title: s.ratingWith(profile.rating),
             bottom: Container(

@@ -1,0 +1,15 @@
+{
+  "Simulator Target Bundle": "uz.jobbank.master",
+  "aps": {
+    "alert": {
+      "title": "Yangi buyurtma",
+      "body": "Kran almashtirish · Chilonzor 9-kv"
+    },
+    "sound": "default",
+    "badge": 1
+  },
+  "gcm.message_id": "simulator-test-1",
+  "type": "new_order",
+  "order_number": "JB-2481",
+  "notification_id": "simulator-test-1"
+}

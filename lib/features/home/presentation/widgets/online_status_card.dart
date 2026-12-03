@@ -62,7 +62,11 @@ class HomeStatusCard extends StatelessWidget {
                     children: [
                       _StatusPill(
                         label: online ? s.online : s.offline,
-                        dot: online ? AppColors.c4ADE80 : AppColors.cCBD5E1,
+                        // Dizayn (30-noyabr): onlayn — yashil (#16A34A / tungi #22C55E),
+                        // oflayn — kulrang (#E5E7EB / tungi #334360).
+                        dot: online
+                            ? (context.isDarkMode ? AppColors.c22C55E : AppColors.c16A34A)
+                            : (context.isDarkMode ? const Color(0xFF334360) : AppColors.cE5E7EB),
                       ),
                       const Spacer(),
                       _CardSwitch(value: online, onChanged: onChanged),
@@ -194,7 +198,7 @@ class _CardSwitch extends StatelessWidget {
               height: 26,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: value ? AppColors.c22C55E : AppColors.cFFFFFF,
+                color: value ? (context.isDarkMode ? AppColors.c22C55E : AppColors.c16A34A) : AppColors.cFFFFFF,
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.18),
@@ -306,6 +310,7 @@ class _Stat extends StatelessWidget {
   }
 }
 
+/// "Onlayn bo'lish" — dizayn `Button` (Tonal): och ko'k fon, ko'k matn, r12.
 class _GoOnlineButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -313,32 +318,12 @@ class _GoOnlineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.cFFFFFF,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox(
-          height: 46,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AppSvgIcon(context.appSvgs.zap, size: 18, color: AppColors.c1D4ED8),
-              const SizedBox(width: 8),
-              Text(
-                context.s.goOnline,
-                style: const TextStyle(
-                  fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.c1D4ED8,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return AppButton.tonal(
+      label: context.s.goOnline,
+      icon: context.appSvgs.zap,
+      height: 46,
+      expand: true,
+      onPressed: onTap,
     );
   }
 }

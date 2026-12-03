@@ -147,12 +147,13 @@ class _ChatsViewState extends State<_ChatsView> {
     final threads = state.visible;
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.chats)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.chats)),
       body: AppRefresh(
         onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(top: 8, bottom: 16),
+          padding: EdgeInsets.only(top: 8 + UstaAppBar.topInset(context), bottom: 16),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

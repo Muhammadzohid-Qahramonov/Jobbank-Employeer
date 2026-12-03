@@ -24,7 +24,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) {
     final s = context.s;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(
         title: Text(s.notifications),
         actions: [
           IconButton(
@@ -38,7 +39,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       body: BlocBuilder<NotificationsBloc, NotificationsState>(
         builder: (context, state) {
           if (state.status == RequestStatus.loading && state.items.isEmpty) {
-            return const NotificationsSkeleton();
+            return const BelowAppBar(child: NotificationsSkeleton());
           }
           if (state.items.isEmpty) {
             return AppRefresh.fill(
@@ -54,7 +55,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             onRefresh: () => _refreshNotifications(context),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 12 + UstaAppBar.topInset(context), 16, 24),
               children: [
                 for (final group in groups.entries) ...[
                   Padding(
@@ -62,17 +63,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     child: FieldLabel(label: group.key),
                   ),
                   for (final item in group.value) ...[
-                    NotificationTile(
-                      item: item,
-                      onTap: switch (item.type) {
-                        NotificationType.quickOrder || NotificationType.newOrder when item.orderNumber != null =>
-                          () => context.push(AppRoutes.quickRequestPath(item.orderNumber!)),
-                        NotificationType.rating => () => context.push(AppRoutes.reviews),
-                        NotificationType.report => () => context.go(AppRoutes.earnings),
-                        NotificationType.schedule => () => context.push(AppRoutes.schedule),
-                        _ => null,
-                      },
-                    ),
+                    NotificationTile(item: item, onTap: () => _open(context, item)),
                     const SizedBox(height: 10),
                   ],
                 ],
@@ -82,6 +73,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
         },
       ),
     );
+  }
+}
+
+/// Bosildi: o'qilgan bo'ladi (`POST .../{id}/read`) va tegishli sahifa
+/// ochiladi ([NotificationLinks] — push bosilgandagi bilan bir xil).
+void _open(BuildContext context, NotificationEntity item) {
+  context.read<NotificationsBloc>().add(NotificationRead(item.id));
+  final link = NotificationLinks.ofItem(item);
+  if (link == null) return;
+  if (link.replace) {
+    context.go(link.location);
+  } else {
+    context.push(link.location);
   }
 }
 

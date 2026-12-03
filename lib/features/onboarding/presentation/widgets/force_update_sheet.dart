@@ -4,15 +4,14 @@ import '../../../../src.dart';
 /// Yopib bo'lmaydi: faqat "Yangilash" tugmasi do'konni ochadi.
 abstract class ForceUpdateSheet {
   static Future<void> show(BuildContext context, {required String version, required String storeUrl}) {
-    return showModalBottomSheet<void>(
+    // Liquid Glass sheet (mijoz ilovasidagi kabi).
+    return showGlassSheet<void>(
       context: context,
       useRootNavigator: true,
       isDismissible: false,
       enableDrag: false,
       isScrollControlled: true,
-      backgroundColor: context.color.surface,
       barrierColor: AppColors.c0A0F1C.withValues(alpha: 0.45),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (sheetContext) {
         final s = sheetContext.s;
         final c = sheetContext.color;

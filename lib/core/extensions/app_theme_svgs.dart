@@ -118,6 +118,9 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
   final String smartphone;
   final String shieldCheck;
   final String scanFace;
+  final String verified;
+  final String clipboardList;
+  final String tezkor;
   final String infoCircle;
   final String wifiOff;
   final String roller;
@@ -255,6 +258,9 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
     required this.smartphone,
     required this.shieldCheck,
     required this.scanFace,
+    required this.verified,
+    required this.clipboardList,
+    required this.tezkor,
     required this.infoCircle,
     required this.wifiOff,
     required this.roller,
@@ -393,6 +399,9 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
         smartphone: AppSvgs.smartphone,
         shieldCheck: AppSvgs.shieldCheck,
         scanFace: AppSvgs.scanFace,
+        verified: AppSvgs.verified,
+        clipboardList: AppSvgs.clipboardList,
+        tezkor: AppSvgs.tezkor,
         infoCircle: AppSvgs.infoCircle,
         wifiOff: AppSvgs.wifiOff,
         roller: AppSvgs.roller,
@@ -533,6 +542,9 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
         smartphone: AppSvgs.smartphone,
         shieldCheck: AppSvgs.shieldCheck,
         scanFace: AppSvgs.scanFace,
+        verified: AppSvgs.verified,
+        clipboardList: AppSvgs.clipboardList,
+        tezkor: AppSvgs.tezkor,
         infoCircle: AppSvgs.infoCircle,
         wifiOff: AppSvgs.wifiOff,
         roller: AppSvgs.roller,
@@ -672,6 +684,9 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
     String? smartphone,
     String? shieldCheck,
     String? scanFace,
+    String? verified,
+    String? clipboardList,
+    String? tezkor,
     String? infoCircle,
     String? wifiOff,
     String? roller,
@@ -809,6 +824,9 @@ class AppThemeSvgs extends ThemeExtension<AppThemeSvgs> {
       smartphone: smartphone ?? this.smartphone,
       shieldCheck: shieldCheck ?? this.shieldCheck,
       scanFace: scanFace ?? this.scanFace,
+      verified: verified ?? this.verified,
+      clipboardList: clipboardList ?? this.clipboardList,
+      tezkor: tezkor ?? this.tezkor,
       infoCircle: infoCircle ?? this.infoCircle,
       wifiOff: wifiOff ?? this.wifiOff,
       roller: roller ?? this.roller,

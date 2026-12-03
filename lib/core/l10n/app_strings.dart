@@ -1095,7 +1095,12 @@ class AppStrings {
         NotificationType.report => _t('Haftalik hisobot tayyor', 'Недельный отчёт готов', 'Weekly report is ready'),
         NotificationType.schedule => _t('Ish jadvali eslatmasi', 'Напоминание о графике', 'Schedule reminder'),
         NotificationType.verified => _t('Profilingiz tasdiqlandi', 'Профиль подтверждён', 'Your profile is verified'),
+        NotificationType.chat => _t('Yangi xabar', 'Новое сообщение', 'New message'),
+        NotificationType.system => _t('Bildirishnoma', 'Уведомление', 'Notification'),
       };
+
+  /// Push banneri: chat xabarining sarlavhasi (yuboruvchi ismi kelmasa).
+  String get newMessage => _t('Yangi xabar', 'Новое сообщение', 'New message');
 
   // ==================== MOBIL API (6-bosqich) ====================
   String get deleteAccountCodeHint => _t(

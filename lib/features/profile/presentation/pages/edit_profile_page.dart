@@ -178,21 +178,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
         (b) => b.state.status == RequestStatus.failure ? (b.state.error ?? s.errorGeneric) : null,
       );
       return Scaffold(
-        appBar: AppBar(title: Text(s.editProfile)),
-        body: failed == null
-            ? const Center(child: CircularProgressIndicator())
-            : ErrorView(
-                message: failed,
-                onRetry: () => context.read<ProfileBloc>().add(const ProfileStarted()),
-              ),
+        extendBodyBehindAppBar: true,
+        appBar: UstaAppBar(title: Text(s.editProfile)),
+        body: BelowAppBar(
+          child: failed == null
+              ? const Center(child: CircularProgressIndicator())
+              : ErrorView(
+                  message: failed,
+                  onRetry: () => context.read<ProfileBloc>().add(const ProfileStarted()),
+                ),
+        ),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(s.editProfile)),
+      extendBodyBehindAppBar: true,
+      appBar: UstaAppBar(title: Text(s.editProfile)),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 16 + UstaAppBar.topInset(context), 16, 24),
           children: [
             Center(
               child: GestureDetector(
@@ -259,7 +263,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 value: profile.fullName,
                 icon: context.appSvgs.userRound,
                 helper: s.verifiedByMyIdLocked,
-                helperIcon: context.appSvgs.circleCheck,
+                helperIcon: context.appSvgs.verified,
                 helperColor: c.success,
               )
             else
@@ -419,7 +423,6 @@ class _DeleteCodeSheetState extends State<_DeleteCodeSheet> {
           icon: context.appSvgs.trash,
           variant: AppButtonVariant.dangerSolid,
           height: 48,
-          radius: 16,
           expand: true,
           onPressed: _code.length == AppConstants.otpLength ? () => Navigator.of(context).pop(_code) : null,
         ),
