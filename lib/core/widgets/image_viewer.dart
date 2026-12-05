@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../../src.dart';
 
 /// To'liq ekranli rasm ko'rish: chapga-o'ngga surish, ikki barmoq bilan
@@ -62,12 +64,21 @@ class _ImageViewerState extends State<ImageViewer> {
                   minScale: 1,
                   maxScale: 4,
                   child: Center(
-                    child: CachedNetworkImage(
-                      imageUrl: widget.urls[i],
-                      fit: BoxFit.contain,
-                      placeholder: (_, __) => const CircularProgressIndicator(color: AppColors.cFFFFFF),
-                      errorWidget: (_, __, ___) => AppSvgIcon(context.appSvgs.image, size: 48, color: AppColors.cFFFFFF),
-                    ),
+                    // URL yoki qurilmadagi fayl (chatda yuborilayotgan rasm).
+                    child: widget.urls[i].startsWith('http')
+                        ? CachedNetworkImage(
+                            imageUrl: widget.urls[i],
+                            fit: BoxFit.contain,
+                            placeholder: (_, __) => const CircularProgressIndicator(color: AppColors.cFFFFFF),
+                            errorWidget: (_, __, ___) =>
+                                AppSvgIcon(context.appSvgs.image, size: 48, color: AppColors.cFFFFFF),
+                          )
+                        : Image.file(
+                            File(widget.urls[i]),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                AppSvgIcon(context.appSvgs.image, size: 48, color: AppColors.cFFFFFF),
+                          ),
                   ),
                 ),
               ),

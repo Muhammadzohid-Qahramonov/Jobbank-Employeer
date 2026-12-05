@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../../../../src.dart';
 
 /// Mijoz bilan chat (dizayn E3.8).
@@ -32,6 +34,7 @@ class _ChatView extends StatefulWidget {
 class _ChatViewState extends State<_ChatView> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _focus = FocusNode();
 
   /// Real vaqt: `private-order.{id}` → `message.sent`, `messages.read`.
   /// Davriy so'rov yo'q — faqat hodisa kelganda va qayta ulanganda.
@@ -50,6 +53,13 @@ class _ChatViewState extends State<_ChatView> {
     // Chat ochildi — xabarlari o'qilgan (`getChat` `messages/read` yuboradi).
     // Real vaqt (yangi xabar, mijoz o'qigani) — ChatBloc ichida.
     _unread = context.read<ChatUnreadBloc>()..add(ChatUnreadChatOpened(widget.number));
+    // Klaviatura ochilganda oxirgi xabarlar ko'rinib tursin.
+    _focus.addListener(() {
+      if (!_focus.hasFocus) return;
+      Future<void>.delayed(const Duration(milliseconds: 320), () {
+        if (mounted) _scrollToBottom();
+      });
+    });
   }
 
   @override
@@ -57,6 +67,7 @@ class _ChatViewState extends State<_ChatView> {
     _unread.add(ChatUnreadChatClosed(widget.number));
     _input.dispose();
     _scroll.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -75,9 +86,14 @@ class _ChatViewState extends State<_ChatView> {
   /// ro'yxat pastga suriladi.
   void _onMessagesChanged(ChatState state) {
     final count = state.messages.length;
-    if (count > _lastCount && _lastCount > 0 && _scroll.hasClients) {
-      final nearBottom = _scroll.position.maxScrollExtent - _scroll.offset < 160;
-      if (nearBottom || state.messages.last.mine) _scrollToBottom();
+    if (count > _lastCount && _lastCount > 0) {
+      final last = state.messages.last;
+      // Mijozdan yangi xabar — kichik vibratsiya.
+      if (!last.mine && !last.isSystem) AppHaptics.newMessage();
+      if (_scroll.hasClients) {
+        final nearBottom = _scroll.position.maxScrollExtent - _scroll.offset < 160;
+        if (nearBottom || last.mine) _scrollToBottom();
+      }
     }
     if (!_initialized && state.status == RequestStatus.success) {
       _initialized = true;
@@ -85,6 +101,30 @@ class _ChatViewState extends State<_ChatView> {
       _scrollToBottom();
     }
     _lastCount = count;
+  }
+
+  /// Kamera yoki galereyadan rasm (galereyadan 5 tagacha) — darhol
+  /// yuboriladi; maydondagi matn rasm izohi bo'ladi (mijoz ilovasidagidek).
+  Future<void> _pickPhotos() async {
+    final s = context.s;
+    final choice = await ImageSourceSheet.show(context, title: s.attachPhoto, hints: false);
+    if (choice == null || choice == ImageSourceChoice.delete || !mounted) return;
+    final picker = sl<ImagePickerService>();
+    final List<String> files;
+    try {
+      if (choice == ImageSourceChoice.camera) {
+        final file = await picker.pickImage(camera: true);
+        files = [if (file != null) file.path];
+      } else {
+        files = [for (final f in await picker.pickImages(limit: 5)) f.path];
+      }
+    } catch (_) {
+      return; // Ruxsat berilmadi / bekor qilindi.
+    }
+    if (files.isEmpty || !mounted) return;
+    context.read<ChatBloc>().add(ChatMessageSent(_input.text, files: files));
+    _input.clear();
+    _scrollToBottom();
   }
 
   void _send([String? text]) {
@@ -182,12 +222,17 @@ class _ChatViewState extends State<_ChatView> {
           );
         },
       ),
-      bottomNavigationBar: BottomActionBar(
+      // Yozish maydoni klaviatura ustida: Scaffold `bottomNavigationBar` ni
+      // klaviatura bilan birga ko'tarmaydi — klaviatura balandligicha bo'shliq.
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: BottomActionBar(
         child: Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _input,
+                focusNode: _focus,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 style: context.appTextTheme.bodyMedium,
@@ -209,7 +254,7 @@ class _ChatViewState extends State<_ChatView> {
                   ),
                   suffixIcon: IconButton(
                     icon: AppSvgIcon(context.appSvgs.camera, color: c.textSecondary),
-                    onPressed: () => ImageSourceSheet.show(context, title: s.attachPhoto),
+                    onPressed: _pickPhotos,
                   ),
                 ),
               ),
@@ -231,6 +276,7 @@ class _ChatViewState extends State<_ChatView> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -291,12 +337,17 @@ class _MessageView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                message.text,
-                style: context.appTextTheme.bodyMedium.copyWith(
-                  color: mine ? AppColors.cFFFFFF : c.textPrimary,
+              if (message.attachments.isNotEmpty) ...[
+                _ChatMedia(attachments: message.attachments, width: context.w * 0.68 - 28),
+                if (message.text.isNotEmpty) const SizedBox(height: 8),
+              ],
+              if (message.text.isNotEmpty)
+                Text(
+                  message.text,
+                  style: context.appTextTheme.bodyMedium.copyWith(
+                    color: mine ? AppColors.cFFFFFF : c.textPrimary,
+                  ),
                 ),
-              ),
               const SizedBox(height: 4),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -372,6 +423,99 @@ class _MessageView extends StatelessWidget {
   }
 }
 
+/// Xabardagi rasm / videolar: bitta bo'lsa — keng, bir nechta bo'lsa — 2
+/// ustunli to'r. Rasm bosilsa to'liq ekranda ochiladi ([ImageViewer],
+/// surib boshqalariga o'tiladi); video — tashqi pleyerda.
+class _ChatMedia extends StatelessWidget {
+  final List<ChatAttachment> attachments;
+
+  /// Pufakcha ichidagi eng katta kenglik.
+  final double width;
+
+  const _ChatMedia({required this.attachments, required this.width});
+
+  void _open(BuildContext context, ChatAttachment item) {
+    if (item.isVideo) {
+      if (item.isNetwork) launchUrl(Uri.parse(item.path), mode: LaunchMode.externalApplication);
+      return;
+    }
+    final photos = [for (final a in attachments) if (!a.isVideo) a.path];
+    final index = photos.indexOf(item.path);
+    ImageViewer.show(context, photos, index: index < 0 ? 0 : index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final single = attachments.length == 1;
+    final double tile = single ? (width > 240 ? 240 : width) : (width - 4) / 2;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final item in attachments)
+          GestureDetector(
+            onTap: () => _open(context, item),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: tile,
+                height: single ? tile * 0.75 : tile,
+                child: _ChatMediaImage(item: item),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ChatMediaImage extends StatelessWidget {
+  final ChatAttachment item;
+
+  const _ChatMediaImage({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.color;
+    final preview = item.preview;
+    final placeholder = ColoredBox(
+      color: c.border,
+      child: Center(child: AppSvgIcon(context.appSvgs.image, size: 24, color: c.hint)),
+    );
+    final Widget image = preview == null
+        ? placeholder
+        : preview.startsWith('http')
+            ? CachedNetworkImage(
+                imageUrl: preview,
+                fit: BoxFit.cover,
+                memCacheWidth: 600,
+                placeholder: (_, __) => placeholder,
+                errorWidget: (_, __, ___) => placeholder,
+              )
+            : Image.file(
+                File(preview),
+                fit: BoxFit.cover,
+                cacheWidth: 600,
+                errorBuilder: (_, __, ___) => placeholder,
+              );
+    if (!item.isVideo) return image;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        image,
+        Center(
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: AppColors.c000000.withValues(alpha: 0.45), shape: BoxShape.circle),
+            child: const Icon(Icons.play_arrow_rounded, color: AppColors.cFFFFFF, size: 26),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// iMessage uslubidagi paydo bo'lish: pufakcha yon tomondan siljib, biroz
 /// kattalashib va shaffoflikdan chiqib keladi. Tizim xabarlari — faqat
 /// shaffoflik va kichik kattalashish.
@@ -394,41 +538,40 @@ class _MessageAppear extends StatefulWidget {
 }
 
 class _MessageAppearState extends State<_MessageAppear> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 420),
-    value: widget.animate ? 0 : 1,
-  );
-
-  late final Animation<double> _fade = CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0, 0.5, curve: Curves.easeOut),
-  );
-
-  late final Animation<Offset> _slide = Tween<Offset>(
-    begin: Offset(widget.system ? 0 : (widget.fromRight ? 0.45 : -0.45), widget.system ? 0.2 : 0.15),
-    end: Offset.zero,
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-
-  late final Animation<double> _scale = Tween<double>(begin: widget.system ? 0.9 : 0.8, end: 1).animate(
-    CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-  );
+  // Kontroller faqat yangi kelgan (animatsiyali) xabar uchun yaratiladi:
+  // tarixdagi xabarlar uchun ticker va animatsiya obyektlari kerak emas.
+  AnimationController? _controller;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+  late final Animation<double> _scale;
 
   @override
   void initState() {
     super.initState();
-    if (widget.animate) _controller.forward();
+    if (!widget.animate) return;
+    final controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+    _controller = controller;
+    _fade = CurvedAnimation(parent: controller, curve: const Interval(0, 0.5, curve: Curves.easeOut));
+    _slide = Tween<Offset>(
+      begin: Offset(widget.system ? 0 : (widget.fromRight ? 0.45 : -0.45), widget.system ? 0.2 : 0.15),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: controller, curve: Curves.easeOutCubic));
+    _scale = Tween<double>(begin: widget.system ? 0.9 : 0.8, end: 1).animate(
+      CurvedAnimation(parent: controller, curve: Curves.easeOutBack),
+    );
+    controller.forward();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_controller.isCompleted) return widget.child;
+    final controller = _controller;
+    if (controller == null || controller.isCompleted) return widget.child;
     final alignment = widget.system
         ? Alignment.center
         : (widget.fromRight ? Alignment.bottomRight : Alignment.bottomLeft);

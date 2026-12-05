@@ -15,14 +15,30 @@ class MainApplication : Application() {
         createPushChannel()
     }
 
-    /** Push-bildirishnomalar kanali (backend `channel_id = jobbank_default`). */
+    /**
+     * Push-bildirishnomalar kanallari (Android 8+):
+     * - `jobbank_default` — umumiy (manifestdagi standart kanal);
+     * - `orders` — buyurtmalar;
+     * - `quick_orders` — tezkor buyurtmalar (60 soniyada javob — baland, tebranish bilan).
+     * Server push'da `channel_id` ni ko'rsatadi; noma'lum bo'lsa — standart kanal.
+     */
     private fun createPushChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(
-            "jobbank_default",
-            "Jobbank Usta",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply { description = "Buyurtmalar va xabarlar" }
-        getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(
+            NotificationChannel("jobbank_default", "Jobbank Usta", NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "Buyurtmalar va xabarlar" },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel("orders", "Buyurtmalar", NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "Yangi buyurtmalar va holat o'zgarishlari" },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel("quick_orders", "Tezkor buyurtmalar", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Tezkor arizalar — 60 soniya ichida javob bering"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 400, 200, 400)
+            },
+        )
     }
 }

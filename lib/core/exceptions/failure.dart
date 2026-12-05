@@ -34,3 +34,13 @@ class LocationFailure extends Failure {
 
   const LocationFailure(this.reason, [super.message = 'Location error']);
 }
+
+extension FailureCodes on Failure {
+  /// Tezkor taklif endi mavjud emas: muddati (60 + 3 s) o'tgan yoki usta uni
+  /// rad etgan (`410 offer_expired | offer_declined`).
+  bool get isOfferGone {
+    final f = this;
+    return f is ServerFailure &&
+        (f.statusCode == 410 || f.code == 'offer_expired' || f.code == 'offer_declined');
+  }
+}

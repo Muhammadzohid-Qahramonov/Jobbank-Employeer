@@ -21,6 +21,15 @@ abstract class OrderActions {
     final ctx = context.mounted ? context : rootNavigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
     if (state.byNumber(order.number)?.status != OrderStatus.assigned) {
+      // `410` — taklif muddati o'tgan yoki boshqa ustaga ketgan: tushunarli
+      // xabar; so'rov sahifasidan ochilgan bo'lsa — sahifa yopiladi.
+      if (state.failure?.isOfferGone ?? false) {
+        _expired.add(order.number);
+        await _showOfferGone(ctx);
+        final nav = context.mounted ? context : rootNavigatorKey.currentContext;
+        if (replace && nav != null && nav.mounted && GoRouter.of(nav).canPop()) GoRouter.of(nav).pop();
+        return;
+      }
       // `409 provider_busy` — usta bir vaqtda faqat bitta faol buyurtma oladi.
       if (state.failure is ServerFailure && (state.failure! as ServerFailure).code == 'provider_busy') {
         await _showBusy(ctx, state.error, state.busyActiveOrder);
@@ -39,6 +48,26 @@ abstract class OrderActions {
     } else if (replace && router.canPop()) {
       router.pop();
     }
+  }
+
+  static Future<void> _showOfferGone(BuildContext context) {
+    final s = context.s;
+    return AppDialog.show<void>(
+      context,
+      builder: (dialogContext) => AppDialog(
+        icon: dialogContext.appSvgs.timeCircle,
+        tone: DialogTone.warning,
+        title: s.offerGoneTitle,
+        message: s.offerGoneText,
+        actions: [
+          AppButton(
+            label: s.understood,
+            expand: true,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+        ],
+      ),
+    );
   }
 
   /// "Avval joriy buyurtmani yakunlang" — faol buyurtmani ochish taklifi bilan.

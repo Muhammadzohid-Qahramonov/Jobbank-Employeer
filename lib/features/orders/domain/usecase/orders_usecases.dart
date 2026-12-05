@@ -103,10 +103,13 @@ class SendChatMessageParams extends Equatable {
   /// xabar yaratilmasligi uchun.
   final String? clientId;
 
-  const SendChatMessageParams({required this.number, required this.text, this.clientId});
+  /// Yuboriladigan rasmlar (qurilmadagi fayl yo'llari, ko'pi bilan 5 ta).
+  final List<String> files;
+
+  const SendChatMessageParams({required this.number, required this.text, this.clientId, this.files = const []});
 
   @override
-  List<Object?> get props => [number, text, clientId];
+  List<Object?> get props => [number, text, clientId, files];
 }
 
 @lazySingleton
@@ -117,7 +120,7 @@ class SendChatMessageUseCase extends BaseUseCase<ChatMessageEntity, SendChatMess
 
   @override
   Future<Either<Failure, ChatMessageEntity>> call(SendChatMessageParams params) =>
-      _repository.sendMessage(params.number, params.text, clientId: params.clientId);
+      _repository.sendMessage(params.number, params.text, clientId: params.clientId, files: params.files);
 }
 
 /// `GET /user/chats` — suhbatlar ro'yxati ("o'chirilgan"lari yashirin).

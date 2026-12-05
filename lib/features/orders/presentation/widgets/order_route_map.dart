@@ -249,7 +249,10 @@ class _OrderRouteMapState extends State<OrderRouteMap> {
   @override
   Widget build(BuildContext context) {
     final interactive = widget.interactive;
-    return ClipRRect(
+    // Native xarita ekranda — ustidan ochiladigan sheetlar shaffof emas
+    // (Flutter native view'ni xiralashtira olmaydi, qora dog' chiqardi).
+    return NativeViewMark(
+      child: ClipRRect(
       borderRadius: BorderRadius.circular(widget.radius),
       child: SizedBox(
         height: widget.height,
@@ -270,6 +273,7 @@ class _OrderRouteMapState extends State<OrderRouteMap> {
             vertical: ym.VerticalAlignment.bottom,
           ),
         ),
+      ),
       ),
     );
   }

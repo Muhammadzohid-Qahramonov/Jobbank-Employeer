@@ -27,7 +27,9 @@ class _AppShimmerState extends State<AppShimmer> with SingleTickerProviderStateM
     final highlight = dark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.65);
     return AnimatedBuilder(
       animation: _controller,
-      child: widget.child,
+      // Skelet bir marta chiziladi va keshlanadi; har kadrda faqat nur
+      // (ShaderMask) qayta hisoblanadi.
+      child: RepaintBoundary(child: widget.child),
       builder: (context, child) {
         final t = _controller.value * 3 - 1;
         return ShaderMask(

@@ -1,7 +1,5 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
-
 import '../../../../src.dart';
 
 /// Ilova ochiq paytda kelgan push — iOS banneri kabi ekran tepasidan
@@ -42,7 +40,6 @@ abstract final class PushBanner {
       accent: isChat ? context.color.primary : accent,
       dark: context.isDarkMode,
     );
-    HapticFeedback.lightImpact();
     toastification.dismissAll(delayForAnimation: false);
     toastification.showCustom(
       alignment: Alignment.topCenter,

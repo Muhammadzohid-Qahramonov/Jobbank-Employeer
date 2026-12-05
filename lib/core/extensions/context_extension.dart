@@ -3,9 +3,11 @@ import '../../src.dart';
 extension ContextExtension on BuildContext {
   MediaQueryData get mq => MediaQuery.of(this);
 
-  double get w => mq.size.width;
+  /// Faqat ekran o'lchamiga bog'lanadi (`MediaQuery.sizeOf`): klaviatura
+  /// ochilayotganda (har kadrda `viewInsets` o'zgaradi) vidjet qayta qurilmaydi.
+  double get w => MediaQuery.sizeOf(this).width;
 
-  double get h => mq.size.height;
+  double get h => MediaQuery.sizeOf(this).height;
 
   ThemeData get theme => Theme.of(this);
 

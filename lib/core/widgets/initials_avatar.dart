@@ -146,6 +146,8 @@ class AvatarImage extends StatelessWidget {
         child: Image.file(
           File(Uri.parse(value).toFilePath()),
           fit: BoxFit.cover,
+          // Kamera rasmi (≈ 4000 px) avatar o'lchamida dekodlanadi.
+          cacheWidth: 512,
           errorBuilder: (_, __, ___) => placeholder,
         ),
       );

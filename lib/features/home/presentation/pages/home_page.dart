@@ -10,11 +10,15 @@ class HomePage extends StatelessWidget {
     final c = context.color;
     final isDark = context.isDarkMode;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final profile = context.watch<ProfileBloc>().state.profile;
-    final home = context.watch<HomeBloc>().state;
-    final orders = context.watch<OrdersBloc>().state;
-    final settings = context.watch<WorkSettingsBloc>().state.settings;
-    final online = home.online;
+    // Faqat kerakli qismlarga obuna: buyurtmalar ro'yxati o'zgarmasa (masalan
+    // faqat "band" belgisi yoki real vaqt versiyasi) sahifa qayta qurilmaydi.
+    final profile = context.select<ProfileBloc, MasterProfileEntity>((b) => b.state.profile);
+    final dashboard = context.select<HomeBloc, DashboardEntity>((b) => b.state.dashboard);
+    final (orderList, ordersStatus) =
+        context.select<OrdersBloc, (List<OrderEntity>, RequestStatus)>((b) => (b.state.orders, b.state.status));
+    final settings = context.select<WorkSettingsBloc, WorkSettingsEntity>((b) => b.state.settings);
+    final orders = OrdersState(status: ordersStatus, orders: orderList);
+    final online = dashboard.online;
 
     Future<void> toggle(bool value) async {
       // Oflayn bo'lishdan oldin tasdiqlatamiz (dizayn E9.1).
@@ -80,20 +84,20 @@ class HomePage extends StatelessWidget {
                   gap,
                   HomeStatusCard(
                     online: online,
-                    dashboard: home.dashboard,
+                    dashboard: dashboard,
                     onChanged: toggle,
                   ),
                   gap,
                   // Obuna yo'q yoki tugayapti (`dashboard.subscription`).
-                  if (home.dashboard.subscriptionKnown &&
-                      (home.dashboard.subscription == null || home.dashboard.subscription!.daysLeft <= 3)) ...[
+                  if (dashboard.subscriptionKnown &&
+                      (dashboard.subscription == null || dashboard.subscription!.daysLeft <= 3)) ...[
                     InfoBanner(
                       icon: context.appSvgs.dangerBold,
                       iconColor: context.color.warning,
                       background: context.color.warning.withValues(alpha: 0.12),
-                      text: home.dashboard.subscription == null
+                      text: dashboard.subscription == null
                           ? s.noActiveSubscription
-                          : s.subscriptionEndsIn(home.dashboard.subscription!.daysLeft),
+                          : s.subscriptionEndsIn(dashboard.subscription!.daysLeft),
                       style: context.appTextTheme.bodyMedium.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

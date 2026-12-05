@@ -10,6 +10,12 @@ class OrderDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     return BlocBuilder<OrdersBloc, OrdersState>(
+      // Faqat shu buyurtma, uning "band" holati yoki (topilmagan bo'lsa)
+      // yuklanish holati o'zgarganda — sahifa va xarita behuda qayta qurilmaydi.
+      buildWhen: (a, b) =>
+          a.byNumber(number) != b.byNumber(number) ||
+          a.isBusy(number) != b.isBusy(number) ||
+          (b.byNumber(number) == null && a.status != b.status),
       builder: (context, state) {
         final order = state.byNumber(number);
         if (order == null) {

@@ -38,8 +38,13 @@ class OrdersRepositoryImpl implements OrdersRepository {
       safeCall(() => _remote.getChat(number));
 
   @override
-  Future<Either<Failure, ChatMessageEntity>> sendMessage(String number, String text, {String? clientId}) =>
-      safeCall(() => _remote.sendMessage(number, text, clientId: clientId));
+  Future<Either<Failure, ChatMessageEntity>> sendMessage(
+    String number,
+    String text, {
+    String? clientId,
+    List<String> files = const [],
+  }) =>
+      safeCall(() => _remote.sendMessage(number, text, clientId: clientId, files: files));
 
   @override
   /// "O'chirilgan" suhbatlar ([HiddenChats]) — yangi xabar kelguncha

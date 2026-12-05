@@ -18,8 +18,10 @@ class _WorkTimerCardState extends State<WorkTimerCard> {
   @override
   void initState() {
     super.initState();
+    // Vaqt `startedAt` dan hisoblanadi — ko'rinmaydigan paytda (ustida boshqa
+    // sahifa) qayta qurish shart emas; ko'ringach darhol to'g'ri qiymat.
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && TickerMode.getNotifier(context).value) setState(() {});
     });
   }
 
@@ -27,6 +29,12 @@ class _WorkTimerCardState extends State<WorkTimerCard> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    TickerMode.of(context); // ko'rinadigan bo'lganda qayta quriladi
   }
 
   @override

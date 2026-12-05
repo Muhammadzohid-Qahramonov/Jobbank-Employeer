@@ -14,6 +14,12 @@ class OrdersState extends Equatable {
   /// Real vaqt hodisasi kelgan sari oshadi (bosh sahifa shunga qarab yangilanadi).
   final int liveVersion;
 
+  /// Oxirgi yangilanishda paydo bo'lgan yangi tezkor takliflar (raqamlari) va
+  /// hisoblagich — [PushListener] vibratsiya + ilova ichidagi xabar beradi
+  /// (push kelmagan bo'lsa ham, masalan faqat Pusher `order.offered`).
+  final List<String> offered;
+  final int offeredSeq;
+
   const OrdersState({
     this.status = RequestStatus.initial,
     this.orders = const [],
@@ -21,6 +27,8 @@ class OrdersState extends Equatable {
     this.error,
     this.failure,
     this.liveVersion = 0,
+    this.offered = const [],
+    this.offeredSeq = 0,
   });
 
   /// Usta band: tugallanmagan buyurtmasi bor (`409 provider_busy`).
@@ -64,6 +72,8 @@ class OrdersState extends Equatable {
     String? busyNumber,
     String? error,
     Failure? failure,
+    List<String>? offered,
+    int? offeredSeq,
   }) {
     return OrdersState(
       status: status ?? this.status,
@@ -73,9 +83,11 @@ class OrdersState extends Equatable {
       error: error,
       failure: failure,
       liveVersion: liveVersion,
+      offered: offered ?? this.offered,
+      offeredSeq: offeredSeq ?? this.offeredSeq,
     );
   }
 
   @override
-  List<Object?> get props => [status, orders, busyNumber, error, failure, liveVersion];
+  List<Object?> get props => [status, orders, busyNumber, error, failure, liveVersion, offeredSeq];
 }

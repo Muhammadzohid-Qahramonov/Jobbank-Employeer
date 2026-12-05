@@ -44,6 +44,16 @@ class GlassSurface extends StatelessWidget {
   /// `UstaBottomNav` dagi `GlassDecoration`.
   static const double density = 0.5;
 
+  /// Ekrandagi native ko'rinishlar (Yandex xarita) soni. Flutter ularni
+  /// shisha ortida xiralashtira olmaydi (`BackdropFilter` native view'ni
+  /// ko'rmaydi): xarita xiralashmasdan ko'rinadi, xiralashtirish esa qora dog'
+  /// bo'lib chiqadi. Shu payt sheetlar to'liq rangli, boshqa shishalar —
+  /// xiralashtirishsiz chiziladi. [NativeViewMark] boshqaradi.
+  static final ValueNotifier<int> nativeViews = ValueNotifier<int>(0);
+
+  /// Sheet foni ([GlassSurface.sheet]).
+  final bool _sheet;
+
   const GlassSurface({
     super.key,
     required this.child,
@@ -55,7 +65,7 @@ class GlassSurface extends StatelessWidget {
     this.shadow = true,
     this.padding,
     this.rim = true,
-  });
+  }) : _sheet = false;
 
   /// Bottom sheet uchun: matn o'qilishi uchun zichroq.
   const GlassSurface.sheet({
@@ -68,13 +78,20 @@ class GlassSurface extends StatelessWidget {
         opacity = 0.86,
         blur = 26,
         shadow = false,
-        rim = true;
+        rim = true,
+        _sheet = true;
 
   @override
   Widget build(BuildContext context) {
     final dark = context.isDarkMode;
     final base = tint ?? context.color.surface;
-    final fill = base.withValues(alpha: (opacity * density).clamp(0.0, 1.0));
+    // Ortida xarita bor — xiralashtirish ishlamaydi (qora dog'): sheet to'liq
+    // rangli, qolganlar xiralashtirishsiz.
+    final overNative = nativeViews.value > 0;
+    final blur = overNative ? 0.0 : this.blur;
+    final fill = overNative && _sheet
+        ? base
+        : base.withValues(alpha: (opacity * density).clamp(0.0, 1.0));
     final radius = circle ? null : borderRadius;
     final shape = circle ? BoxShape.circle : BoxShape.rectangle;
 
@@ -266,4 +283,33 @@ Future<T?> showGlassSheet<T>({
       ),
     ),
   );
+}
+
+/// Native ko'rinishni (Yandex xarita) o'rab turadi: ekranda turgan paytda
+/// [GlassSurface.nativeViews] ni oshiradi — ustidan ochilgan sheetlar
+/// shaffof emas, to'liq rangli chiziladi (xarita va qora dog' ko'rinmaydi).
+class NativeViewMark extends StatefulWidget {
+  final Widget child;
+
+  const NativeViewMark({super.key, required this.child});
+
+  @override
+  State<NativeViewMark> createState() => _NativeViewMarkState();
+}
+
+class _NativeViewMarkState extends State<NativeViewMark> {
+  @override
+  void initState() {
+    super.initState();
+    GlassSurface.nativeViews.value++;
+  }
+
+  @override
+  void dispose() {
+    GlassSurface.nativeViews.value--;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

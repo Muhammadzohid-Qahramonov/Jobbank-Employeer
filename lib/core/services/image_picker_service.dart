@@ -25,6 +25,12 @@ class ImagePickerService{
     );
   }
 
+  /// Galereyadan bir nechta siqilgan rasm (chat: ko'pi bilan [limit] ta).
+  Future<List<XFile>> pickImages({int limit = 5, int quality = 80, double maxWidth = 1600}) async {
+    final files = await _picker.pickMultiImage(imageQuality: quality, maxWidth: maxWidth, limit: limit);
+    return files.length > limit ? files.sublist(0, limit) : files;
+  }
+
   // ==================== VIDEO PICKERS ====================
 
   Future<XFile?> pickVideoFromGallery() async {

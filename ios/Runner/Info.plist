@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Profil rasmi, xizmat va ish suratlarini olish hamda chatda mijozga rasm yuborish uchun kamera kerak.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Profil rasmi, xizmat suratlari va chatga yuboriladigan rasmlarni galereyadan tanlash uchun ruxsat kerak.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Buyurtma manziligacha marshrutni xaritada ko'rsatish uchun joylashuvingiz kerak.</string>
 	<key>LSApplicationQueriesSchemes</key>

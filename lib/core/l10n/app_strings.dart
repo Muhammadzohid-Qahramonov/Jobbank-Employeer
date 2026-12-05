@@ -1100,6 +1100,16 @@ class AppStrings {
       };
 
   /// Push banneri: chat xabarining sarlavhasi (yuboruvchi ismi kelmasa).
+  /// Tezkor taklif qabul qilinmadi (`410`): muddat o'tgan yoki boshqa ustaga ketgan.
+  String get offerGoneTitle => _t('Ariza endi mavjud emas', 'Заявка больше недоступна', 'Request is no longer available');
+  String get offerGoneText => _t(
+      "Javob berish vaqti tugadi yoki ariza boshqa ustaga o'tdi. Keyingi arizalarni kuting.",
+      'Время на ответ истекло или заявку уже взял другой мастер. Ожидайте следующие заявки.',
+      'The response time is over or another master has taken it. Wait for the next requests.');
+
+  /// Ilova ichidagi xabar: yangi tezkor ariza (push kelmagan bo'lsa ham).
+  String get newQuickOrder => _t('⚡ Tezkor buyurtma', '⚡ Срочный заказ', '⚡ Urgent order');
+
   String get newMessage => _t('Yangi xabar', 'Новое сообщение', 'New message');
 
   // ==================== MOBIL API (6-bosqich) ====================

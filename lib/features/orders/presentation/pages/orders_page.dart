@@ -54,7 +54,18 @@ class _OrdersPageState extends State<OrdersPage> {
         // Qidiruv — chapda (shisha doira), xabarlar — o'ngda (shisha kapsula).
         leading: IconButton(
           tooltip: s.search,
-          icon: AppSvgIcon(_searching ? context.appSvgs.closeSmall : context.appSvgs.search),
+          // Lupa ⇄ ✕ — aylanib almashadi.
+          icon: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (child, animation) => RotationTransition(
+              turns: Tween(begin: 0.75, end: 1.0).animate(animation),
+              child: ScaleTransition(scale: animation, child: child),
+            ),
+            child: AppSvgIcon(
+              _searching ? context.appSvgs.closeSmall : context.appSvgs.search,
+              key: ValueKey(_searching),
+            ),
+          ),
           onPressed: () => setState(() {
             _searching = !_searching;
             _query = '';
@@ -111,18 +122,44 @@ class _OrdersPageState extends State<OrdersPage> {
               selected: _tab,
               onChanged: (i) => setState(() => _tab = i),
             ),
-            if (_searching) ...[
-              const SizedBox(height: 12),
-              TextField(
-                autofocus: true,
-                onChanged: (v) => setState(() => _query = v),
-                style: AppTextField.inputStyle(context),
-                decoration: InputDecoration(
-                  hintText: s.searchOrdersHint,
-                  prefixIcon: AppSvgIcon(context.appSvgs.search, size: 20),
+            // Qidiruv maydoni silliq chiqadi va yopiladi: balandlik o'sadi,
+            // maydon tepadan sirpanib, shaffoflikdan chiqadi.
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, -0.35), end: Offset.zero).animate(animation),
+                    child: child,
+                  ),
                 ),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...previous, if (current != null) current],
+                ),
+                child: _searching
+                    ? Padding(
+                        key: const ValueKey('search'),
+                        padding: const EdgeInsets.only(top: 12),
+                        child: TextField(
+                          autofocus: true,
+                          onChanged: (v) => setState(() => _query = v),
+                          style: AppTextField.inputStyle(context),
+                          decoration: InputDecoration(
+                            hintText: s.searchOrdersHint,
+                            prefixIcon: AppSvgIcon(context.appSvgs.search, size: 20),
+                          ),
+                        ),
+                      )
+                    : const SizedBox(key: ValueKey('none'), width: double.infinity),
               ),
-            ],
+            ),
             const SizedBox(height: 12),
           ];
 

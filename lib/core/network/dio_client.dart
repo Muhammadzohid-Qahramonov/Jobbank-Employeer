@@ -27,7 +27,10 @@ abstract class DioClient {
       PrettyDioLogger(
         requestHeader: false,
         requestBody: true,
-        responseBody: true,
+        // Javob tanasi (buyurtmalar ro'yxati — minglab qator) har yangilanishda
+        // konsolga chiqarilsa, debug'da telefon sezilarli qiziydi va qotadi.
+        // Kerak bo'lsa: `flutter run --dart-define=HTTP_LOG_BODY=true`.
+        responseBody: const bool.fromEnvironment('HTTP_LOG_BODY'),
         enabled: kDebugMode,
       ),
     );

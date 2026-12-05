@@ -9,11 +9,16 @@ class NotificationsState extends Equatable {
   final int unread;
   final String? error;
 
+  /// Ilova ochiq paytda kelgan yangi (o'qilmagan) bildirishnomalar soni —
+  /// har biri uchun kichik vibratsiya ([PushListener]).
+  final int arrived;
+
   const NotificationsState({
     this.status = RequestStatus.initial,
     this.items = const [],
     this.unread = 0,
     this.error,
+    this.arrived = 0,
   });
 
   int get unreadCount => unread;
@@ -23,15 +28,17 @@ class NotificationsState extends Equatable {
     List<NotificationEntity>? items,
     int? unread,
     String? error,
+    int? arrived,
   }) {
     return NotificationsState(
       status: status ?? this.status,
       items: items ?? this.items,
       unread: unread ?? this.unread,
       error: error,
+      arrived: arrived ?? this.arrived,
     );
   }
 
   @override
-  List<Object?> get props => [status, items, unread, error];
+  List<Object?> get props => [status, items, unread, error, arrived];
 }

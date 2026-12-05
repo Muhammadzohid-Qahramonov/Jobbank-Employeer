@@ -63,11 +63,7 @@ class UstaAppBar extends StatelessWidget implements PreferredSizeWidget {
     if (leading != null) {
       lead = GlassCircle(child: leading!);
     } else if (canPop) {
-      lead = GlassIconButton(
-        icon: context.appSvgs.arrowLeft,
-        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        onTap: onBack ?? () => Navigator.maybePop(context),
-      );
+      lead = AppBackButton(onTap: onBack);
     }
 
     return AppBar(
@@ -96,7 +92,9 @@ class UstaAppBar extends StatelessWidget implements PreferredSizeWidget {
           ? null
           : [
               Center(
-                child: GlassSurface(
+                child: GlassOutline(
+                  borderRadius: BorderRadius.circular(22),
+                  child: GlassSurface(
                   borderRadius: BorderRadius.circular(22),
                   opacity: dark ? 0.45 : 0.55,
                   blur: 0,
@@ -114,6 +112,7 @@ class UstaAppBar extends StatelessWidget implements PreferredSizeWidget {
                       child: Row(mainAxisSize: MainAxisSize.min, children: items),
                     ),
                   ),
+                ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -147,7 +146,46 @@ class _GlassBarBackground extends StatelessWidget {
   }
 }
 
-/// 44×44 shisha doira (ichiga ixtiyoriy element).
+/// Panel ustidagi shisha tugmalar (doira, kapsula) uchun ingichka chegara va
+/// yumshoq soya: shisha shaffof bo'lgani uchun oq sahifada ko'rinmay, rangli
+/// fonda esa ko'rinib qolardi. Endi har qanday fonda (oq, ko'k, xarita,
+/// qorong'i) bir xil ko'rinadi; shaffoflik o'zgarmaydi.
+class GlassOutline extends StatelessWidget {
+  final Widget child;
+
+  /// Berilmasa — doira.
+  final BorderRadius? borderRadius;
+
+  const GlassOutline({super.key, required this.child, this.borderRadius});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isDarkMode;
+    final shape = borderRadius == null ? BoxShape.circle : BoxShape.rectangle;
+    return Container(
+      decoration: BoxDecoration(
+        shape: shape,
+        borderRadius: borderRadius,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.c0F1729.withValues(alpha: dark ? 0.30 : 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      foregroundDecoration: BoxDecoration(
+        shape: shape,
+        borderRadius: borderRadius,
+        border: Border.all(color: context.color.border.withValues(alpha: dark ? 0.6 : 0.9), width: 0.75),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// 44×44 shisha doira (ichiga ixtiyoriy element). Butun ilovada bir xil:
+/// "orqaga", qidiruv va boshqa panel tugmalari.
 class GlassCircle extends StatelessWidget {
   final Widget child;
   final double size;
@@ -156,12 +194,35 @@ class GlassCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassSurface(
-      circle: true,
-      opacity: context.isDarkMode ? 0.45 : 0.55,
-      blur: 0,
-      shadow: false,
-      child: SizedBox.square(dimension: size, child: Center(child: child)),
+    return GlassOutline(
+      child: GlassSurface(
+        circle: true,
+        opacity: context.isDarkMode ? 0.45 : 0.55,
+        blur: 0,
+        shadow: false,
+        child: SizedBox.square(dimension: size, child: Center(child: child)),
+      ),
+    );
+  }
+}
+
+/// "Orqaga" tugmasi — butun ilovada bitta: shisha doira ([GlassIconButton]).
+/// [UstaAppBar] o'zi qo'yadi; panelsiz sahifalarda (xarita ustida, kamera)
+/// to'g'ridan-to'g'ri ishlatiladi. [icon] — "yopish" (✕) kerak bo'lsa.
+class AppBackButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  final String? icon;
+  final Color? color;
+
+  const AppBackButton({super.key, this.onTap, this.icon, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassIconButton(
+      icon: icon ?? context.appSvgs.arrowLeft,
+      color: color,
+      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      onTap: onTap ?? () => Navigator.maybePop(context),
     );
   }
 }

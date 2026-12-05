@@ -67,22 +67,16 @@ class _MyIdScanPageState extends State<MyIdScanPage> {
               children: [
                 Row(
                   children: [
-                    Material(
-                      color: white.withValues(alpha: 0.12),
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => Navigator.of(context).pop(false),
-                        child: SizedBox.square(
-                          dimension: 40,
-                          child: Center(child: AppSvgIcon(context.appSvgs.xMark, size: 20, color: white)),
-                        ),
-                      ),
+                    // Ilovadagi boshqa "orqaga" tugmalari bilan bir xil shisha doira.
+                    AppBackButton(
+                      icon: context.appSvgs.xMark,
+                      color: white,
+                      onTap: () => Navigator.of(context).pop(false),
                     ),
                     const Spacer(),
                     const MyIdBadge(dark: true),
                     const Spacer(),
-                    const SizedBox(width: 40),
+                    const SizedBox(width: 44),
                   ],
                 ),
                 const SizedBox(height: 22),

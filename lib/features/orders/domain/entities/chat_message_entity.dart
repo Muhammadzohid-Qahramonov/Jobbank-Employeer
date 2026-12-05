@@ -21,6 +21,27 @@ enum ChatSendStatus {
   failed,
 }
 
+/// Chatga biriktirilgan rasm yoki video (mijoz ilovasidagi `ChatAttachment`
+/// bilan bir xil): server `files[] {url|path, type, thumbnail_url, duration}`.
+class ChatAttachment extends Equatable {
+  /// To'liq URL yoki (yuborilayotgan xabarda) qurilmadagi fayl yo'li.
+  final String path;
+  final bool isVideo;
+
+  /// Video muqovasi (`thumbnail_url`).
+  final String? thumbnail;
+
+  const ChatAttachment({required this.path, this.isVideo = false, this.thumbnail});
+
+  bool get isNetwork => path.startsWith('http');
+
+  /// Ro'yxatda ko'rsatiladigan rasm: video uchun muqova, rasm uchun o'zi.
+  String? get preview => isVideo ? thumbnail : path;
+
+  @override
+  List<Object?> get props => [path, isVideo, thumbnail];
+}
+
 /// Mijoz bilan chatdagi xabar (dizayn E3.8).
 class ChatMessageEntity extends Equatable {
   final String id;
@@ -47,6 +68,9 @@ class ChatMessageEntity extends Equatable {
   /// uchun ([viewKey]).
   final String? clientId;
 
+  /// Rasm / video (serverdan `files[]`, yuborilayotganda — qurilmadagi fayllar).
+  final List<ChatAttachment> attachments;
+
   const ChatMessageEntity({
     required this.id,
     required this.time,
@@ -57,6 +81,7 @@ class ChatMessageEntity extends Equatable {
     this.read = false,
     this.error,
     this.clientId,
+    this.attachments = const [],
   });
 
   /// Ekrandagi barqaror kalit (animatsiya va holat uchun).
@@ -74,8 +99,9 @@ class ChatMessageEntity extends Equatable {
         read: read,
         error: error,
         clientId: clientId ?? this.clientId,
+        attachments: attachments,
       );
 
   @override
-  List<Object?> get props => [id, text, time, mine, event, sendStatus, read, error, clientId];
+  List<Object?> get props => [id, text, time, mine, event, sendStatus, read, error, clientId, attachments];
 }

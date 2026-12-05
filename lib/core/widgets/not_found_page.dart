@@ -9,7 +9,8 @@ class NotFoundPage extends StatelessWidget {
     final s = context.s;
     final c = context.color;
     return Scaffold(
-      appBar: AppBar(title: Text(s.notFound)),
+      // Ilovaning boshqa sahifalari kabi shisha panel va "orqaga" doirasi.
+      appBar: UstaAppBar(title: Text(s.notFound)),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(32, 12, 32, 16),

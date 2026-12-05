@@ -50,6 +50,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
         status: status,
         items: [item, ...state.items],
         unread: event.unreadCount ?? state.unread + (item.read ? 0 : 1),
+        arrived: state.arrived + (item.read ? 0 : 1),
       ));
       return;
     }

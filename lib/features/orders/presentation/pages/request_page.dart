@@ -13,11 +13,40 @@ class RequestPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final c = context.color;
-    final state = context.watch<OrdersBloc>().state;
-    final order = state.byNumber(number);
-    if (order == null) return const NotFoundPage();
+    // Faqat shu buyurtma va uning "band" holati: boshqa buyurtmalar
+    // o'zgarganda sahifa (va ustidagi xarita) qayta qurilmaydi.
+    final (order, busy, status) = context.select<OrdersBloc, (OrderEntity?, bool, RequestStatus)>(
+      (b) => (b.state.byNumber(number), b.state.isBusy(number), b.state.status),
+    );
+    // Allaqachon qabul qilingan / boshlangan / tugagan (masalan eski
+    // bildirishnomadan ochildi) — "Qabul qilish" emas, buyurtma tafsiloti.
+    final gone = order != null && order.isQuick && order.status == OrderStatus.cancelled;
+    if (order != null && order.status != OrderStatus.newRequest && !gone) {
+      return OrderDetailPage(number: number);
+    }
+    if (order == null || gone) {
+      // Push'dan ochildi, ro'yxat hali yuklanmagan — kutamiz.
+      if (order == null && (status == RequestStatus.initial || status == RequestStatus.loading)) {
+        return Scaffold(
+          extendBodyBehindAppBar: true,
+          appBar: UstaAppBar(title: Text(number)),
+          body: const BelowAppBar(child: Center(child: CircularProgressIndicator())),
+        );
+      }
+      // Ariza yo'q: muddati o'tgan yoki boshqa usta olgan (`order.taken`).
+      return Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: UstaAppBar(title: Text(number)),
+        body: BelowAppBar(
+          child: EmptyView(
+            icon: context.appSvgs.timeCircle,
+            title: s.offerGoneTitle,
+            subtitle: s.offerGoneText,
+          ),
+        ),
+      );
+    }
     final quick = order.isQuick;
-    final busy = state.isBusy(number);
     final topInset = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
@@ -33,20 +62,8 @@ class RequestPage extends StatelessWidget {
           Positioned(
             top: topInset + 12,
             left: 16,
-            child: Material(
-              color: c.surface,
-              shape: const CircleBorder(),
-              elevation: 3,
-              shadowColor: AppColors.c000000.withValues(alpha: 0.3),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => context.pop(),
-                child: SizedBox.square(
-                  dimension: 40,
-                  child: Center(child: AppSvgIcon(context.appSvgs.closeSmall, size: 22)),
-                ),
-              ),
-            ),
+            // Ilovadagi boshqa "orqaga" tugmalari bilan bir xil shisha doira.
+            child: AppBackButton(icon: context.appSvgs.closeSmall, onTap: () => context.pop()),
           ),
           Positioned.fill(
             top: _mapHeight + topInset - 24,
@@ -60,7 +77,7 @@ class RequestPage extends StatelessWidget {
                 children: [
                   if (quick)
                     _QuickHeader(
-                      seconds: order.secondsLeft ?? AppConstants.quickOrderSeconds,
+                      seconds: order.remainingSeconds ?? AppConstants.quickOrderSeconds,
                       onFinished: () async {
                         final shown = await OrderActions.expire(context, order);
                         if (shown && context.mounted && context.canPop()) context.pop();

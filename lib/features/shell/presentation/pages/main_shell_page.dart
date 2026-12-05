@@ -36,6 +36,8 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
     _chatUnread = context.read<ChatUnreadBloc>();
     WidgetsBinding.instance.addObserver(this);
     // Kirish / ro'yxatdan o'tishdan keyin barcha ma'lumotlar bir marta yuklanadi.
+    // Kirish paytidagi birinchi yuklanish (o'qilmaganlar 0 → N) vibratsiya bermasin.
+    AppHaptics.quietFor(const Duration(seconds: 5));
     if (!StaticMode.enabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -64,6 +66,9 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (StaticMode.enabled) return;
     if (state == AppLifecycleState.resumed) {
+      // Fondagi xabarlar tizim bildirishnomasi bilan kelgan — qayta yuklanishda
+      // vibratsiya bo'lmaydi.
+      AppHaptics.quietFor(const Duration(seconds: 4));
       // Fonda bo'lgan paytdagi hodisalar kelmagan — hammasi bir marta qayta olinadi.
       _home.add(const HomeStarted(silent: true));
       _orders.add(const OrdersRefreshed(silent: true));

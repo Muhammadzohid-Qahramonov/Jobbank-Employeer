@@ -186,7 +186,14 @@ class _UstaBottomNavState extends State<UstaBottomNav> {
                     // Rangi doiradagi "+" bilan bir xil — linza ostida ham
                     // o'zgarmaydi.
                     ? GlassTabItem(
-                        icon: icon(items[i].icon),
+                        // Odatda ko'rinmaydi: ustida "+" doirasi turadi va doira
+                        // shaffof — ikkala "+" ustma-ust ko'rinib qolardi. Faqat
+                        // linza surilganda (doira yashiringanda) chiziladi.
+                        icon: ValueListenableBuilder<bool>(
+                          valueListenable: _barDrag,
+                          builder: (context, dragging, child) => Opacity(opacity: dragging ? 1 : 0, child: child),
+                          child: icon(items[i].icon),
+                        ),
                         label: '',
                         selectedColor: c.primary,
                         unselectedColor: c.primary,

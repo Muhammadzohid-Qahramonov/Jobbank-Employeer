@@ -56,7 +56,23 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         if (silent && state.status == RequestStatus.success) return;
         emit(state.copyWith(status: RequestStatus.failure, error: failure.message));
       },
-      (orders) => emit(state.copyWith(status: RequestStatus.success, orders: orders)),
+      (orders) {
+        // Yangi tezkor takliflar (birinchi yuklanishda emas): vibratsiya va
+        // ilova ichidagi xabar uchun.
+        final known = {for (final o in state.orders) o.number};
+        final fresh = state.status != RequestStatus.success
+            ? const <String>[]
+            : [
+                for (final o in orders)
+                  if (o.isQuick && o.status == OrderStatus.newRequest && !known.contains(o.number)) o.number,
+              ];
+        emit(state.copyWith(
+          status: RequestStatus.success,
+          orders: orders,
+          offered: fresh.isEmpty ? null : fresh,
+          offeredSeq: fresh.isEmpty ? null : state.offeredSeq + 1,
+        ));
+      },
     );
     refresh?.done?.complete();
   }
@@ -64,6 +80,22 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   Future<void> _onAccepted(OrderAccepted event, Emitter<OrdersState> emit) async {
     emit(state.copyWith(busyNumber: event.number));
     final result = await _accept(event.number);
+    // `410` — tezkor taklif muddati o'tgan / boshqa ustaga ketgan: karta
+    // ro'yxatlardan darhol yo'qoladi, keyin ro'yxat serverdan yangilanadi.
+    final gone = result.fold((f) => f.isOfferGone ? f : null, (_) => null);
+    if (gone != null) {
+      final failure = gone;
+      emit(state.copyWith(
+        orders: [
+          for (final o in state.orders)
+            o.number == event.number ? o.copyWith(status: OrderStatus.cancelled) : o,
+        ],
+        error: failure.message,
+        failure: failure,
+      ));
+      add(const OrdersRefreshed(silent: true));
+      return;
+    }
     _apply(result, emit);
   }
 
@@ -152,6 +184,8 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
       error: state.error,
       failure: state.failure,
       liveVersion: state.liveVersion + 1,
+      offered: state.offered,
+      offeredSeq: state.offeredSeq,
     ));
     add(const OrdersRefreshed(silent: true));
   }

@@ -89,8 +89,12 @@ class OrderEntity extends Equatable {
   /// Mijoz belgilagan bajarish vaqti ("Bugun, 16:00"); `null` — hozir.
   final DateTime? scheduledAt;
 
-  /// Tezkor so'rovga javob berish uchun qolgan soniyalar.
+  /// Tezkor so'rovga javob berish uchun qolgan soniyalar (yuklangan paytdagi).
   final int? secondsLeft;
+
+  /// Tezkor so'rovga javob berish muddati (qurilma soati bo'yicha:
+  /// yuklangan payt + `seconds_left`). Ekranda [remainingSeconds] ishlatiladi.
+  final DateTime? expiresAt;
 
   /// Mijoz bahosi (1..5) va sharhi.
   final int? rating;
@@ -124,10 +128,20 @@ class OrderEntity extends Equatable {
     this.finishedAt,
     this.scheduledAt,
     this.secondsLeft,
+    this.expiresAt,
     this.rating,
     this.review,
     this.workComment,
   });
+
+  /// Javob berish uchun HOZIR qolgan soniyalar: sahifa qachon ochilmasin
+  /// (karta, so'rov sahifasi, push'dan) — bitta muddat bo'yicha to'g'ri qiymat.
+  int? get remainingSeconds {
+    final at = expiresAt;
+    if (at == null) return secondsLeft;
+    final left = at.difference(DateTime.now()).inSeconds;
+    return left < 0 ? 0 : left;
+  }
 
   /// Mijozdan olinadigan summa (tahrirlanmagan bo'lsa — xizmat narxi).
   int get total => finalPrice ?? price;
@@ -182,6 +196,7 @@ class OrderEntity extends Equatable {
       finishedAt: finishedAt ?? this.finishedAt,
       scheduledAt: scheduledAt,
       secondsLeft: secondsLeft,
+      expiresAt: expiresAt,
       rating: rating,
       review: review,
       workComment: workComment ?? this.workComment,
@@ -213,7 +228,9 @@ class OrderEntity extends Equatable {
         createdAt,
         startedAt,
         finishedAt,
-        secondsLeft,
+        // `secondsLeft` / `expiresAt` taqqoslanmaydi: har yangilanishda bir
+        // necha millisoniyaga farq qiladi — ro'yxat behuda "o'zgarmasin",
+        // muddat esa birinchi yuklangandagisicha qoladi.
         rating,
         review,
         workComment,

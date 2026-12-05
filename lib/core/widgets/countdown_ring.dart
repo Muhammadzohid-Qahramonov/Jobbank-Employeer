@@ -41,13 +41,28 @@ class _CountdownRingState extends State<CountdownRing> {
   @override
   void initState() {
     super.initState();
+    // Vaqt allaqachon tugagan (sahifa kech ochildi) — taymer kutilmaydi,
+    // "Vaqt tugadi" darhol (birinchi kadrdan keyin).
+    if (_left <= 0) {
+      _left = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onFinished?.call();
+      });
+      return;
+    }
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
       if (_left <= 0) {
         timer.cancel();
         return;
       }
-      setState(() => _left--);
+      // Ko'rinmaydigan tabda (bosh sahifa / buyurtmalar ikkalasi xotirada) vaqt
+      // sanaladi, lekin vidjet har soniyada qayta qurilmaydi.
+      if (TickerMode.getNotifier(context).value) {
+        setState(() => _left--);
+      } else {
+        _left--;
+      }
       widget.onTick?.call(_left);
       if (_left <= 0) {
         timer.cancel();
@@ -57,9 +72,24 @@ class _CountdownRingState extends State<CountdownRing> {
   }
 
   @override
+  void didUpdateWidget(covariant CountdownRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Muddat qayta hisoblandi (masalan ro'yxat yangilandi) — sezilarli farq
+    // bo'lsa joriy qiymat tuzatiladi.
+    if ((widget.seconds - _left).abs() >= 2 && (_timer?.isActive ?? false)) _left = widget.seconds;
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Tab yana ko'rinadigan bo'lsa — joriy qiymat bilan qayta chiziladi.
+    TickerMode.of(context);
   }
 
   @override

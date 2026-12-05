@@ -47,13 +47,16 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   /// "yuborilmadi" va xato matni.
   Future<void> _onSent(ChatMessageSent event, Emitter<ChatState> emit) async {
     final text = event.text.trim();
-    if (text.isEmpty) return;
+    final files = event.files.take(5).toList();
+    if (text.isEmpty && files.isEmpty) return;
     final local = ChatMessageEntity(
       id: 'local-${DateTime.now().microsecondsSinceEpoch}',
       text: text,
       time: DateTime.now(),
       mine: true,
       sendStatus: ChatSendStatus.sending,
+      // Rasmlar darhol (qurilmadagi fayldan) ko'rinadi.
+      attachments: [for (final f in files) ChatAttachment(path: f)],
     );
     emit(state.copyWith(messages: [...state.messages, local]));
     await _deliver(local, emit);
@@ -68,7 +71,12 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   }
 
   Future<void> _deliver(ChatMessageEntity local, Emitter<ChatState> emit) async {
-    final result = await _send(SendChatMessageParams(number: state.number, text: local.text, clientId: local.id));
+    final result = await _send(SendChatMessageParams(
+      number: state.number,
+      text: local.text,
+      clientId: local.id,
+      files: [for (final a in local.attachments) if (!a.isNetwork) a.path],
+    ));
     final index = state.messages.indexWhere((m) => m.id == local.id);
     if (index < 0) return;
     final messages = [...state.messages];

@@ -120,7 +120,7 @@ class NewRequestCard extends StatelessWidget {
         children: [
           if (quick)
             _QuickBanner(
-              seconds: order.secondsLeft ?? AppConstants.quickOrderSeconds,
+              seconds: order.remainingSeconds ?? AppConstants.quickOrderSeconds,
               color: red,
               onFinished: () => OrderActions.expire(context, order),
             )

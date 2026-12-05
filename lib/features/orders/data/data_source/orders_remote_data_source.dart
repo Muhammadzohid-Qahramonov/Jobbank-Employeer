@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../../src.dart';
 
 abstract interface class OrdersRemoteDataSource {
@@ -18,7 +20,13 @@ abstract interface class OrdersRemoteDataSource {
 
   Future<List<ChatMessageEntity>> getChat(String number);
 
-  Future<ChatMessageEntity> sendMessage(String number, String text, {String? clientId});
+  /// [files] — qurilmadagi rasmlar: bo'lsa multipart `text` + `files[]` (≤ 5).
+  Future<ChatMessageEntity> sendMessage(
+    String number,
+    String text, {
+    String? clientId,
+    List<String> files = const [],
+  });
 
   Future<List<ChatThreadEntity>> getChats();
 
@@ -94,6 +102,17 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
 
   /// Obunasi yo'q ustada tezkor ro'yxat vaqtincha so'ralmaydi.
   DateTime? _quickPausedUntil;
+
+  /// Usta rad etgan / muddati o'tgan / boshqa usta olgan tezkor takliflar
+  /// (raqam → qachon). Server ularni `available` da bir muddat qaytarib
+  /// turishi mumkin — ro'yxatga qayta chiqmaydi (15 daqiqa).
+  final Map<String, DateTime> _dismissedQuick = {};
+
+  void _dismiss(String number) {
+    final now = DateTime.now();
+    _dismissedQuick.removeWhere((_, at) => now.difference(at) > const Duration(minutes: 15));
+    _dismissedQuick[number] = now;
+  }
   final Map<String, List<ChatMessageEntity>> _chats = {};
 
   List<OrderEntity> get _orders => _cache ??= StaticMode.enabled ? OrdersStaticData.orders() : <OrderEntity>[];
@@ -171,6 +190,9 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
               : AppConstants.quickOrderSeconds - DateTime.now().difference(createdAt).inSeconds);
       if (secondsLeft < 0) secondsLeft = 0;
     }
+    // Muddat qurilma soati bo'yicha (server soati farq qilishi mumkin):
+    // `seconds_left` kelgan paytdan sanaladi.
+    final expiresAt = secondsLeft == null ? null : DateTime.now().add(Duration(seconds: secondsLeft));
     var lat = jsonDoubleOrNull(json['lat']);
     var lng = jsonDoubleOrNull(json['lng']);
     if (lat != null && lng != null) {
@@ -220,6 +242,7 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
       priceNote: jsonStringOrNull(json['price_note']),
       workComment: jsonStringOrNull(json['work_comment']),
       secondsLeft: secondsLeft,
+      expiresAt: expiresAt,
       rating: jsonIntOrNull(review['rating']),
       review: jsonStringOrNull(review['comment']),
     );
@@ -233,7 +256,35 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
         // Qabul qiluvchi o'qigan: `is_read` yoki `read_at`.
         read: jsonBool(json['is_read']) || json['read_at'] != null,
         clientId: jsonStringOrNull(json['client_id']),
+        attachments: _attachments(json['files'] ?? json['attachments']),
       );
+
+  /// `files[]`: `{url | path, type: image|video, thumbnail_url}` yoki
+  /// shunchaki URL qatori (mijoz ilovasi bilan bir xil format).
+  static List<ChatAttachment> _attachments(dynamic raw) {
+    String? url(dynamic value) {
+      final path = jsonStringOrNull(value)?.trim();
+      return path == null || path.isEmpty ? null : ApiConst.imageUrl(path);
+    }
+
+    final result = <ChatAttachment>[];
+    for (final item in jsonList(raw)) {
+      if (item is String) {
+        final path = url(item);
+        if (path != null) result.add(ChatAttachment(path: path));
+        continue;
+      }
+      final file = jsonMap(item);
+      final path = url(file['url'] ?? file['path'] ?? file['file_url']);
+      if (path == null) continue;
+      result.add(ChatAttachment(
+        path: path,
+        isVideo: jsonString(file['type']) == 'video' || jsonString(file['mime_type']).startsWith('video/'),
+        thumbnail: url(file['thumbnail_url']),
+      ));
+    }
+    return result;
+  }
 
   /// Holatni o'zgartirib, yangilangan buyurtmani qaytaradi.
   Future<OrderEntity> _setStatus(String number, String status, {Map<String, dynamic> extra = const {}}) {
@@ -342,8 +393,16 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
         _quickPausedUntil = required ? DateTime.now().add(const Duration(minutes: 5)) : null;
       }
       final byNumber = <String, OrderEntity>{};
+      final now = DateTime.now();
+      _dismissedQuick.removeWhere((_, at) => now.difference(at) > const Duration(minutes: 15));
       for (final json in quick) {
         final order = fromJson(json, quick: true);
+        // Muddati o'tgan (`seconds_left = 0`) yoki usta allaqachon rad etgan /
+        // muddati tugagan taklif ko'rsatilmaydi: qabul qilib bo'lmaydi (410).
+        if (order.status == OrderStatus.newRequest &&
+            ((order.secondsLeft ?? 1) <= 0 || _dismissedQuick.containsKey(order.number))) {
+          continue;
+        }
         byNumber[order.number] = order;
       }
       for (final json in mine) {
@@ -365,8 +424,18 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     final order = _find(number);
     if (order?.isQuick ?? false) {
       return dioGuard(() async {
-        final response = await _dio.post(ApiConst.quickAccept(idOf(number)));
-        ApiEnvelope.ensure(response.data);
+        try {
+          final response = await _dio.post(ApiConst.quickAccept(idOf(number)));
+          ApiEnvelope.ensure(response.data);
+        } on DioException catch (e) {
+          // `410 offer_expired | offer_declined` — muddat (60 + 3 s) o'tgan yoki
+          // rad etilgan: taklif ro'yxatdan olib tashlanadi.
+          if (e.response?.statusCode == 410) {
+            _dismiss(number);
+            _store(order!.copyWith(status: OrderStatus.cancelled));
+          }
+          rethrow;
+        }
         return _reload(number, fallbackStatus: OrderStatus.assigned);
       });
     }
@@ -380,8 +449,19 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
       return _update(number, (o) => o.copyWith(status: OrderStatus.cancelled));
     }
     final order = _find(number);
-    // Tezkor so'rov vaqti tugadi — server uni o'zi boshqa ustalarga o'tkazadi.
+    // Tezkor so'rov vaqti tugadi: ro'yxatdan darhol olib tashlanadi va
+    // serverga `cancel_reason=timeout` yuboriladi — ariza kutmasdan boshqa
+    // ustalarga o'tadi. Javob kutilmaydi (muddat o'tgani uchun 410 ham bo'lishi mumkin).
     if (reason == 'timeout' && order != null) {
+      if (order.isQuick && order.status == OrderStatus.newRequest) {
+        _dismiss(number);
+        unawaited(
+          _dio.post(ApiConst.quickReject(idOf(number)), data: {'cancel_reason': 'timeout'}).then<void>(
+                (_) {},
+                onError: (_) {},
+              ),
+        );
+      }
       final expired = order.copyWith(status: OrderStatus.cancelled);
       _store(expired);
       return expired;
@@ -390,6 +470,7 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
       return dioGuard(() async {
         final response = await _dio.post(ApiConst.quickReject(idOf(number)), data: _cancelFields(reason));
         ApiEnvelope.ensure(response.data);
+        _dismiss(number);
         final rejected = order.copyWith(status: OrderStatus.cancelled);
         _store(rejected);
         return rejected;
@@ -408,8 +489,22 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     final order = _find(number);
     if (order?.isQuick ?? false) {
       return dioGuard(() async {
-        final response = await _dio.post(ApiConst.quickStatus(idOf(number)), data: {'status': 'on_the_way'});
-        ApiEnvelope.ensure(response.data);
+        final id = idOf(number);
+        Future<void> set(String status) async {
+          final response = await _dio.post(ApiConst.quickStatus(id), data: {'status': status});
+          ApiEnvelope.ensure(response.data);
+        }
+
+        try {
+          await set('on_the_way');
+        } on DioException catch (e) {
+          // Tezkor holatlarning bosqich cheklovi bor (`in_conversation` dan
+          // keyin): server rad etsa — avval `in_conversation`, so'ng yana.
+          final code = e.response?.statusCode;
+          if (code != 422 && code != 400) rethrow;
+          await set('in_conversation');
+          await set('on_the_way');
+        }
         return _reload(number, fallbackStatus: OrderStatus.started);
       });
     }
@@ -497,22 +592,38 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
   }
 
   @override
-  Future<ChatMessageEntity> sendMessage(String number, String text, {String? clientId}) async {
+  Future<ChatMessageEntity> sendMessage(
+    String number,
+    String text, {
+    String? clientId,
+    List<String> files = const [],
+  }) async {
     if (StaticMode.enabled) {
       final message = ChatMessageEntity(
         id: 'local-${DateTime.now().microsecondsSinceEpoch}',
         text: text,
         time: DateTime.now(),
         mine: true,
+        attachments: [for (final f in files) ChatAttachment(path: f)],
       );
       (_chats[number] ??= OrdersStaticData.chat(number)).add(message);
       return message;
     }
     return dioGuard(() async {
-      final response = await _dio.post(
-        ApiConst.orderMessages(idOf(number)),
-        data: {'text': text, if (clientId != null) 'client_id': clientId},
-      );
+      final Object body;
+      if (files.isEmpty) {
+        body = {'text': text, if (clientId != null) 'client_id': clientId};
+      } else {
+        // Mijoz ilovasi bilan bir xil: multipart `text` + `files[]` + `client_id`.
+        body = FormData.fromMap({
+          if (text.trim().isNotEmpty) 'text': text.trim(),
+          if (clientId != null) 'client_id': clientId,
+          'files': [
+            for (final f in files.take(5)) await MultipartFile.fromFile(f, filename: f.split('/').last),
+          ],
+        }, ListFormat.multiCompatible);
+      }
+      final response = await _dio.post(ApiConst.orderMessages(idOf(number)), data: body);
       final data = ApiEnvelope.dataMap(response.data);
       final json = data.containsKey('message') ? jsonMap(data['message']) : data;
       return _message({...json, 'is_mine': true});

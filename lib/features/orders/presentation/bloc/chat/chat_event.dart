@@ -19,10 +19,13 @@ class ChatOpened extends ChatEvent {
 class ChatMessageSent extends ChatEvent {
   final String text;
 
-  const ChatMessageSent(this.text);
+  /// Rasmlar (qurilmadagi fayl yo'llari, ko'pi bilan 5 ta) — matnsiz ham bo'ladi.
+  final List<String> files;
+
+  const ChatMessageSent(this.text, {this.files = const []});
 
   @override
-  List<Object?> get props => [text];
+  List<Object?> get props => [text, files];
 }
 
 /// Yuborilmagan xabarni qayta yuborish.
